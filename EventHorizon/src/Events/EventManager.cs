@@ -1,4 +1,5 @@
 ﻿using System.Collections;
+using System.Data.Common;
 using System.Text.Json;
 using EventHorizon.src.Util;
 using Microsoft.EntityFrameworkCore;
@@ -137,20 +138,34 @@ namespace EventHorizon.src.Events
                 return false;
             }
 
-            if (newEvents == null || !newEvents.Any())
+            if (newEvents == null || newEvents.Count == 0 || newEvents.Any(e => e == null))
             {
                 Console.WriteLine("No valid events found in the uploaded file.");
                 return false;
             }
 
-            using (var scope = _scopeFactory.CreateScope())
+            var duplicateIds = newEvents.GroupBy(e => e.ID).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+            if (duplicateIds.Count > 0)
             {
+                Console.WriteLine($"Error importing events: duplicate event IDs {string.Join(", ", duplicateIds)}");
+                return false;
+            }
+
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 using var transaction = dbContext.Database.BeginTransaction();
                 dbContext.Events.ExecuteDelete();
                 dbContext.Events.AddRange(newEvents);
                 dbContext.SaveChanges();
                 transaction.Commit();
+            }
+            catch (Exception ex) when (ex is DbUpdateException or DbException or InvalidOperationException)
+            {
+                // the transaction is rolled back on dispose, the stored and loaded events stay unchanged
+                Console.WriteLine($"Error importing events: {ex.Message}");
+                return false;
             }
 
             lock (_lock)
