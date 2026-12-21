@@ -2,6 +2,7 @@
 @using Microsoft.AspNetCore.Components.Web
 @namespace EventHorizon.Pages
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@inject EventHorizon.src.Util.LocalizationService Localization
 
 <!DOCTYPE html>
 <html lang="en">
@@ -13,6 +14,27 @@
     <link href="css/site.css" rel="stylesheet" />
     <link href="EventHorizon.styles.css" rel="stylesheet" />
     <link rel="icon" type="image/png" href="favicon.png"/>
+    <style>
+        /* Blazor toggles the components-reconnect-* classes on this element */
+        #components-reconnect-modal {
+            display: none;
+        }
+
+        #components-reconnect-modal.components-reconnect-show,
+        #components-reconnect-modal.components-reconnect-failed,
+        #components-reconnect-modal.components-reconnect-rejected {
+            background: lightyellow;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+            display: block;
+            left: 0;
+            padding: 0.6rem 1.25rem;
+            position: fixed;
+            text-align: center;
+            top: 0;
+            width: 100%;
+            z-index: 1001;
+        }
+    </style>
     <component type="typeof(HeadOutlet)" render-mode="ServerPrerendered" />
 </head>
 <body>
@@ -29,7 +51,48 @@
         <a class="dismiss">🗙</a>
     </div>
 
+    @{
+        var language = Request.Cookies["language"];
+        if (language == null || !Localization.GetAvailableLanguages().ContainsKey(language))
+        {
+            language = "en";
+        }
+    }
+    <div id="components-reconnect-modal">@Localization.Translate(language, "ReconnectMessage")</div>
+
     <script src="_framework/blazor.server.js"></script>
+    <script>
+        // Mobile browsers pause the page, including Blazor's reconnect attempts, while the screen
+        // is locked. Reconnect right away when the page is visible again, and reload the page
+        // once the server has dropped the circuit, instead of asking the user to reload.
+        (function () {
+            const modal = document.getElementById('components-reconnect-modal');
+
+            function circuitLost() {
+                return modal.classList.contains('components-reconnect-failed')
+                    || modal.classList.contains('components-reconnect-rejected');
+            }
+
+            function reloadIfLost() {
+                if (document.visibilityState === 'visible' && circuitLost()) {
+                    location.reload();
+                }
+            }
+
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState !== 'visible') return;
+
+                if (circuitLost()) {
+                    location.reload();
+                } else if (modal.classList.contains('components-reconnect-show')) {
+                    // a rejected circuit sets the rejected class, which reloads via the observer
+                    Blazor.reconnect().catch(function () { });
+                }
+            });
+
+            new MutationObserver(reloadIfLost).observe(modal, { attributes: true, attributeFilter: ['class'] });
+        })();
+    </script>
 </body>
 </html>
 
