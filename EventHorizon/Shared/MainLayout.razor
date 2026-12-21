@@ -40,19 +40,6 @@
     private Dictionary<string, (string Name, string Icon)> availableLanguages = new();
 
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await I18n.EnsureInitializedAsync();
-
-            if (NavigationManager.Uri == NavigationManager.BaseUri)
-            {
-                NavigationManager.NavigateTo("/timeline");
-            }
-        }
-    }
-
     protected override void OnInitialized()
     {
         availableLanguages = LocalizationService.GetAvailableLanguages();
@@ -60,7 +47,7 @@
 
     private async Task ChangeLanguage(ChangeEventArgs e)
     {
-        var newLanguage = e.Value.ToString();
+        var newLanguage = e.Value?.ToString();
         if (!string.IsNullOrEmpty(newLanguage) && !I18n.IsCurrentLanguage(newLanguage))
         {
             await I18n.SetLanguageAsync(newLanguage);

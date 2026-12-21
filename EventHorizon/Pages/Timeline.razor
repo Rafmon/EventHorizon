@@ -5,6 +5,7 @@
 @inject TimeLineController TimeLineController
 @inherits BaseComponent;
 
+@page "/"
 @page "/timeline"
 
 <h3>Timeline</h3>
@@ -47,21 +48,11 @@ else
 
 
 
-    PeriodicTimer? periodicTimer;
-
-    protected override async Task OnInitializedAsync()
+    protected override void OnAfterRender(bool firstRender)
     {
-        await I18n.EnsureInitializedAsync();
-        periodicTimer = new PeriodicTimer(TimeSpan.FromMilliseconds(1000));
-        await RunTimeLineAsync();
-    }
-
-    public async Task RunTimeLineAsync()
-    {
-        await I18n.EnsureInitializedAsync();
-        while (periodicTimer != null && await periodicTimer.WaitForNextTickAsync())
+        if (firstRender)
         {
-            StateHasChanged();
+            StartPeriodicRefresh(TimeSpan.FromSeconds(1));
         }
     }
 }

@@ -40,26 +40,14 @@
 
 
 @functions {
-    PeriodicTimer? periodicTimer;
     String MemoryAddressOldName = String.Empty;
-    protected override async Task OnInitializedAsync()
-    {
-        periodicTimer = new PeriodicTimer(TimeSpan.FromMilliseconds(1000));
-        await RunTimeLineAsync();
-    }
 
-    public async Task RunTimeLineAsync()
+    protected override void OnAfterRender(bool firstRender)
     {
-        while (periodicTimer != null && await periodicTimer.WaitForNextTickAsync())
+        if (firstRender)
         {
-            StateHasChanged();
+            StartPeriodicRefresh(TimeSpan.FromSeconds(1));
         }
-    }
-
-    public override void Dispose()
-    {
-        base.Dispose();
-        periodicTimer = null;
     }
 
     private void EditName(MemoryAddress memoryAddress)
