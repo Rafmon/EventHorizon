@@ -5,42 +5,41 @@
        type="time"
        class="@CssClass"
        value="@CurrentValueAsString"
-@oninput="OnInput" />
+@onchange="OnChange" />
 
 @code {
+    // Blazor reports the value of a time input with seconds ("08:15:00")
+    private static readonly string[] TimeFormats = { "HH\\:mm\\:ss", "HH\\:mm" };
+
     protected override string FormatValueAsString(TimeOnly value)
     {
         // Format the TimeOnly value as HH:mm
         return value.ToString("HH\\:mm", CultureInfo.InvariantCulture);
     }
 
-    private void OnInput(ChangeEventArgs e)
+    // Partial input is ignored instead of being reset to 00:00 while typing.
+    private void OnChange(ChangeEventArgs e)
     {
-        var value = e.Value?.ToString();
-        if (TimeOnly.TryParseExact(value, "HH\\:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        if (TryParseTime(e.Value?.ToString(), out var time))
         {
             CurrentValue = time;
         }
-        else
-        {
-            // Handle invalid input
-            CurrentValue = default;
-        }
     }
 
-    protected override bool TryParseValueFromString(string value, out TimeOnly result, out string validationErrorMessage)
+    protected override bool TryParseValueFromString(string? value, out TimeOnly result, out string validationErrorMessage)
     {
-        if (TimeOnly.TryParseExact(value, "HH\\:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        if (TryParseTime(value, out result))
         {
-            result = time;
             validationErrorMessage = "";
             return true;
         }
-        else
-        {
-            result = default;
-            validationErrorMessage = "Invalid time format.";
-            return false;
-        }
+
+        validationErrorMessage = "Invalid time format.";
+        return false;
+    }
+
+    private static bool TryParseTime(string? value, out TimeOnly time)
+    {
+        return TimeOnly.TryParseExact(value, TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
     }
 }

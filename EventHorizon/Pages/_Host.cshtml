@@ -16,7 +16,7 @@
     <component type="typeof(HeadOutlet)" render-mode="ServerPrerendered" />
 </head>
 <body>
-    <component type="typeof(App)" render-mode="ServerPrerendered" />
+    <component type="typeof(App)" render-mode="ServerPrerendered" param-Language="@Request.Cookies["language"]" />
 
     <div id="blazor-error-ui">
         <environment include="Staging,Production">
@@ -50,14 +50,8 @@
     function setLanguageCookie(language) {
         var expireDate = new Date();
         expireDate.setFullYear(expireDate.getFullYear() + 50); 
-        document.cookie = "language=" + language + "; expires=" + expireDate.toUTCString() + "; path=/; SameSite=None; Secure";
-    }
-
-    function getLanguageCookie() {
-        const value = `; ${document.cookie}`;
-        const parts = value.split(`; language=`);
-        if (parts.length === 2) return parts.pop().split(';').shift();
-        return null;
+        // no "Secure" flag: the app is served via plain http on the local network
+        document.cookie = "language=" + language + "; expires=" + expireDate.toUTCString() + "; path=/; SameSite=Lax";
     }
 </script>
 

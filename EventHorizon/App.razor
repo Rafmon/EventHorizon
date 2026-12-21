@@ -1,4 +1,7 @@
-﻿<Router AppAssembly="@typeof(App).Assembly">
+﻿@using EventHorizon.src.Util
+@inject I18nHelper I18n
+
+<Router AppAssembly="@typeof(App).Assembly">
     <Found Context="routeData">
         <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
         <FocusOnNavigate RouteData="@routeData" Selector="h1" />
@@ -10,3 +13,14 @@
         </LayoutView>
     </NotFound>
 </Router>
+
+@code {
+    // language cookie of the request, passed in by _Host.cshtml
+    [Parameter]
+    public string? Language { get; set; }
+
+    protected override void OnInitialized()
+    {
+        I18n.UseLanguage(Language);
+    }
+}

@@ -48,7 +48,7 @@
 
     bool IsEventSelected => SelectedEvent != null;
 
-    bool IsSelected(Event e) => SelectedEvent == e;
+    bool IsSelected(Event e) => SelectedEvent?.ID == e.ID;
 
     string DivCss(Event e) => IsSelected(e) ? "bg-success text-white" : "bg-light";
 
@@ -79,8 +79,6 @@
         if (SelectedEvent != null)
         {
             EventManager.RemoveEvent(SelectedEvent);
-            // Optional: Save changes
-            // SaveManager.SaveEvents(EventManager.Events);
             SelectedEvent = null;
         }
     }
@@ -90,13 +88,13 @@
         NavigationManager.NavigateTo("/events/edit");
     }
 
-    int currentIndex;
+    Event? draggedEvent;
 
 
     //Drag and Drop
     void StartDrag(Event e)
     {
-        currentIndex = GetIndex(e);
+        draggedEvent = e;
     }
 
     int GetIndex(Event e)
@@ -108,11 +106,10 @@
     {
         if (e != null)
         {
-            var index = GetIndex(e);
-            var current = EventManager.Events[currentIndex];
-            EventManager.Events.RemoveAt(currentIndex);
-            EventManager.Events.Insert(index, current);
-            currentIndex = index;
+            if (draggedEvent != null)
+            {
+                EventManager.MoveEvent(draggedEvent, GetIndex(e));
+            }
 
             StateHasChanged();
         }

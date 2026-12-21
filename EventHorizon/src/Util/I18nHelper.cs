@@ -9,7 +9,6 @@ namespace EventHorizon.src.Util
     public class I18nHelper
     {
         private String Language = "en";
-        private readonly TaskCompletionSource<bool> _initializationTaskSource = new();
         private LocalizationService localizationService;
         private readonly IJSRuntime _jsRuntime;
 
@@ -19,48 +18,16 @@ namespace EventHorizon.src.Util
         {
             this.localizationService = localizationService;
             _jsRuntime = jsRuntime;
-
-            _ = InitializeLanguage();
         }
 
-        public async Task InitializeLanguage()
+        // The language comes from the request cookie (read in _Host.cshtml), because JS interop
+        // is not available while the page is prerendered on the server.
+        public void UseLanguage(string? language)
         {
-            try
+            if (!string.IsNullOrEmpty(language) && localizationService.GetAvailableLanguages().ContainsKey(language))
             {
-                var languageFromCookie = await _jsRuntime.InvokeAsync<string>("getLanguageCookie");
-                if (!string.IsNullOrEmpty(languageFromCookie))
-                {
-                    Language = languageFromCookie;
-                }
-                else
-                {
-                    await SetLanguageAsync(Language);
-                }
+                Language = language;
             }
-            catch // we create the cookie again anyway.
-            {
-
-                Console.WriteLine("couldn't load cookie");
-                await SetLanguageAsync(Language);
-            }
-
-            _initializationTaskSource.SetResult(true);
-        }
-
-        // asynchronus call for use in Razor sites
-        public async Task EnsureInitializedAsync()
-        {
-            await _initializationTaskSource.Task; 
-        }
-
-
-        // Ensures that the initialization is completed before continuing
-        public void EnsureInitialized()
-        {
-            if (!_initializationTaskSource.Task.IsCompleted)
-            {
-                _initializationTaskSource.Task.Wait(); // Block synchronously until initialization is complete
-            }               
         }
 
         public async Task SetLanguageAsync(String newLanguage)
@@ -83,7 +50,6 @@ namespace EventHorizon.src.Util
 
         public string Translate(string key)
         {
-            EnsureInitialized();
             return localizationService.Translate(Language, key);
         }
 

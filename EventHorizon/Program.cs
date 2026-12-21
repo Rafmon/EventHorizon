@@ -41,7 +41,8 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 
 var app = builder.Build();
 
-//Generate/migrate db
+//Generate/migrate db, SQLite does not create missing directories
+Directory.CreateDirectory("data");
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
