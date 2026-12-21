@@ -62,35 +62,114 @@
 
     <script src="_framework/blazor.server.js"></script>
     <script>
-        // Mobile browsers pause the page, including Blazor's reconnect attempts, while the screen
-        // is locked. Reconnect right away when the page is visible again, and reload the page
-        // once the server has dropped the circuit, instead of asking the user to reload.
+        // Keeps the page usable after the connection to the server was lost, e.g. when a phone
+        // was locked: mobile browsers freeze the page, its connection goes stale and Blazor's own
+        // retries (20 s apart, a stalled attempt never times out) can leave it stuck.
+        // Whenever the page is visible and not connected, a watchdog checks that the server is
+        // reachable, then reconnects or reloads the page. While the server is unreachable it only
+        // waits, so a network outage does not end on the browser's error page.
         (function () {
             const modal = document.getElementById('components-reconnect-modal');
+            const LONG_HIDDEN_MS = 30000; // the server drops connections that were silent this long
+            const BLAZOR_RETRY_MS = 5000; // time Blazor gets to reconnect by itself
+            const REQUEST_TIMEOUT_MS = 4000;
 
-            function circuitLost() {
-                return modal.classList.contains('components-reconnect-failed')
-                    || modal.classList.contains('components-reconnect-rejected');
+            let hiddenSince = null;
+            let reloadWhenReachable = false;
+            let downSince = null;
+            let busy = false;
+
+            function connectionState() {
+                for (const state of ['rejected', 'failed', 'show']) {
+                    if (modal.classList.contains('components-reconnect-' + state)) return state;
+                }
+                return 'up';
             }
 
-            function reloadIfLost() {
-                if (document.visibilityState === 'visible' && circuitLost()) {
-                    location.reload();
+            function withTimeout(promise, fallback) {
+                return Promise.race([
+                    promise,
+                    new Promise(function (resolve) { setTimeout(resolve, REQUEST_TIMEOUT_MS, fallback); })
+                ]);
+            }
+
+            async function serverReachable() {
+                const controller = new AbortController();
+                const timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
+                try {
+                    const response = await fetch('favicon.png', { method: 'HEAD', cache: 'no-store', signal: controller.signal });
+                    return response.ok;
+                } catch {
+                    return false;
+                } finally {
+                    clearTimeout(timer);
                 }
             }
 
-            document.addEventListener('visibilitychange', function () {
-                if (document.visibilityState !== 'visible') return;
+            async function check() {
+                if (busy || document.visibilityState !== 'visible') return;
 
-                if (circuitLost()) {
-                    location.reload();
-                } else if (modal.classList.contains('components-reconnect-show')) {
-                    // a rejected circuit sets the rejected class, which reloads via the observer
-                    Blazor.reconnect().catch(function () { });
+                const state = connectionState();
+                if (!reloadWhenReachable) {
+                    if (state === 'up') return;
+                    if (state === 'show' && Date.now() - downSince < BLAZOR_RETRY_MS) return;
+                }
+
+                busy = true;
+                try {
+                    if (!await serverReachable()) return; // keep the banner and try again later
+
+                    if (reloadWhenReachable || state === 'rejected') {
+                        location.reload();
+                        return;
+                    }
+
+                    // the server state may still exist (e.g. after a network outage): reconnect to it
+                    const reconnected = await withTimeout(Blazor.reconnect().catch(function () { return false; }), false);
+                    if (!reconnected && connectionState() !== 'up') {
+                        location.reload();
+                    }
+                } finally {
+                    busy = false;
+                }
+            }
+
+            new MutationObserver(function () {
+                if (connectionState() === 'up') {
+                    downSince = null;
+                } else if (downSince === null) {
+                    downSince = Date.now();
+                }
+                check();
+            }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'hidden') {
+                    hiddenSince = Date.now();
+                    return;
+                }
+
+                // after a long time in the background the connection is stale, even if the
+                // browser has not noticed yet
+                if (hiddenSince !== null && Date.now() - hiddenSince >= LONG_HIDDEN_MS) {
+                    reloadWhenReachable = true;
+                }
+                hiddenSince = null;
+                if (downSince !== null) {
+                    downSince = 0; // the page was frozen, Blazor's retries did not run meanwhile
+                }
+                check();
+            });
+
+            // page restored from the browser's back/forward cache: its connection is gone
+            window.addEventListener('pageshow', function (event) {
+                if (event.persisted) {
+                    reloadWhenReachable = true;
+                    check();
                 }
             });
 
-            new MutationObserver(reloadIfLost).observe(modal, { attributes: true, attributeFilter: ['class'] });
+            setInterval(check, 3000);
         })();
     </script>
 </body>
