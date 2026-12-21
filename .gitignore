@@ -409,3 +409,6 @@ save/
 *.db
 *.db-shm
 *.db-wal
+
+# CI publish output
+/output/

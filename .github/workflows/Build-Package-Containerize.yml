@@ -19,7 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tags: ${{ steps.tags.outputs.tags }}
-      version: ${{ steps.tags.outputs.version }}
 
     steps:
       - name: Determine image tags
@@ -33,16 +32,8 @@ jobs:
           else
             tags="beta"
           fi
-          # version shown in the app: release number, or the branch for untagged builds
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            version="${GITHUB_REF_NAME#v} (${GITHUB_SHA::7})"
-          else
-            version="${GITHUB_REF_NAME} (${GITHUB_SHA::7})"
-          fi
           echo "Image tags: ${tags}"
-          echo "App version: ${version}"
           echo "tags=${tags}" >> $GITHUB_OUTPUT
-          echo "version=${version}" >> $GITHUB_OUTPUT
 
   build-and-push:
     runs-on: ubuntu-latest
@@ -61,6 +52,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v3
+        with:
+          # full history and tags: the build embeds "git describe" for the version shown in the app
+          fetch-depth: 0
 
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@v3
@@ -83,7 +77,6 @@ jobs:
         if: github.event_name == 'push'
         env:
           TAGS: ${{ needs.image-tags.outputs.tags }}
-          APP_VERSION: ${{ needs.image-tags.outputs.version }}
         run: |
           docker buildx create --use
 
@@ -95,7 +88,6 @@ jobs:
           docker buildx build \
             --platform ${{ matrix.platform }} \
             --build-arg PLATFORM=${{ matrix.runtime }} \
-            --build-arg APP_VERSION="${APP_VERSION}" \
             --provenance false \
             -f ./EventHorizon/Dockerfile \
             "${tag_args[@]}" \
