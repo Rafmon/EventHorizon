@@ -21,6 +21,7 @@
 
   "SystemConfigurationTitle": "System Configuration",
 
+  "VersionLabel": "Version",
   "TimelineDurationLabel": "Timeline Duration in Seconds",
   "SimulateI2CLabel": "Simulate I2C Devices",
   "InvertMemoryOutputsLabel": "Invert Memory Outputs",
