@@ -14,6 +14,7 @@
 
   "TimelineNextEvent": "Prochain événement {0} dans {1} secondes.",
   "TimelineNoEvents": "Il n'y a plus d'événements dans ce cycle.",
+  "ReconnectMessage": "Connexion au serveur perdue, reconnexion en cours …",
   "TimelineCurrentProgress": "Progression actuelle : {0} sur {1} secondes",
   "TimelineEventOn": "activer",
   "TimelineEventOff": "désactiver",

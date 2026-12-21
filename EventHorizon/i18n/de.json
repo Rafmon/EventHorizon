@@ -13,6 +13,7 @@
 
   "TimelineNextEvent": "Nächstes Event {0} in {1} Sekunden.",
   "TimelineNoEvents": "Es gibt keine Events mehr in Diesem Zyklus.",
+  "ReconnectMessage": "Verbindung zum Server unterbrochen, wird wiederhergestellt …",
   "TimelineCurrentProgress": "Aktueller Fortschritt: {0} von {1} Sekunden",
   "TimelineEventOn": "aktiviere",
   "TimelineEventOff": "deaktiviere",
