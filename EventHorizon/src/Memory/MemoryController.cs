@@ -2,6 +2,7 @@
 using Iot.Device.Mcp23xxx;
 using System.Collections;
 using System.Device.I2c;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using static System.Formats.Asn1.AsnWriter;
 using Microsoft.EntityFrameworkCore;
@@ -99,9 +100,9 @@ public class MemoryController
         return Addresses;
     }
 
-    public MemoryAddress GetMemoryAddressForIndex(int i)
+    public bool TryGetMemoryAddress(int i, [NotNullWhen(true)] out MemoryAddress? address)
     {
-        return Addresses[i];
+        return Addresses.TryGetValue(i, out address);
     }
 
     public void SaveMemoryAddress(int address)

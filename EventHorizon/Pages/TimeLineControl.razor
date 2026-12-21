@@ -14,7 +14,7 @@
     <button class="btn btn-outline-primary" @onclick="()=> SetPlayState(TimeLinePlayState.X5)" disabled="@IsCurrentState(TimeLinePlayState.X5)">
         5x
     </button>
-    <button class="btn btn-outline-success" @onclick="SkipToNextEvent" disabled="@(TimeLineController.TimeLineEvents.Count == 0)">
+    <button class="btn btn-outline-success" @onclick="SkipToNextEvent" disabled="@(TimeLineController.NextEvent == null)">
         <span class="oi oi-media-skip-forward" aria-hidden="true"></span> Next Event
     </button>
 </div>

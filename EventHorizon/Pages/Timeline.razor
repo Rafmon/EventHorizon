@@ -15,9 +15,14 @@
 <br><progress id="file" max="@TimeLineController.Duration" value="@TimeLineController.currentTime"></progress>
 
 
-@if (HasEvents())
-{            @I18n.Translate("TimelineNextEvent",@GetNextEventName(), @GetRemainingTimeToNextEvent())  
-   }
+@{
+    // read once per render, the timeline thread may dequeue it at any time
+    var nextEvent = TimeLineController.NextEvent;
+}
+@if (nextEvent != null)
+{
+    @I18n.Translate("TimelineNextEvent", GetNextEventName(nextEvent), nextEvent.ExecutionTime - TimeLineController.currentTime)
+}
 else
 {
     @I18n.Translate("TimelineNoEvents")
@@ -26,22 +31,9 @@ else
 
 @code {
 
-    String GetNextEventName()
+    String GetNextEventName(TimeLineEvent te)
     {
-        TimeLineEvent te = TimeLineController.TimeLineEvents.Peek();
-        return te.IsActive ? I18n.Translate("TimelineEventOn") : I18n.Translate("TimelineEventOff") + " " + te.Name;
-    }
-
-    String GetRemainingTimeToNextEvent()
-    {
-
-        return $"{TimeLineController.TimeLineEvents.Peek().ExecutionTime - TimeLineController.currentTime}";
-
-    }
-
-    bool HasEvents()
-    {
-        return TimeLineController.TimeLineEvents.Count > 0;
+        return (te.IsActive ? I18n.Translate("TimelineEventOn") : I18n.Translate("TimelineEventOff")) + " " + te.Name;
     }
 
 

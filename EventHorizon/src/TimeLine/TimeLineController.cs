@@ -7,6 +7,8 @@ public class TimeLineController
     private readonly EventManager _eventManager;
     private readonly MemoryController _memoryController;
     private readonly SettingsManager _settingsManager;
+    // guards the timeline state, which the background loop and the UI sessions access concurrently
+    private readonly object _sync = new();
     public Queue<TimeLineEvent> TimeLineEvents { get; set; }
     List<TimeLineEvent> UpcomingTimeLineEvents { get; set; }
     public int Duration { get; set; }
@@ -34,38 +36,63 @@ public class TimeLineController
     }
     public async Task RunTimeLineAsync(CancellationToken cancellationToken)
     {
-        try
+        while (!cancellationToken.IsCancellationRequested)
         {
-            while (!cancellationToken.IsCancellationRequested)
+            try
             {
-                currentTime += (int)CurrentPlayState;
-                Console.WriteLine(currentTime);
-
-                if (currentTime <= Duration)
+                lock (_sync)
                 {
-                    while (TimeLineEvents.Count > 0 && TimeLineEvents.Peek().ExecutionTime <= currentTime)
-                    {
-                        var timeLineEvent = TimeLineEvents.Dequeue();
-                        timeLineEvent.Address.Update(timeLineEvent.IsActive);
-                    }
+                    Tick();
                 }
-                else
-                {
-                    Console.WriteLine("Resetting Timeline");
-                    Reset();
-                }
+            }
+            catch (Exception ex)
+            {
+                // keep running, a single failing tick must not stop the timeline for good
+                Console.WriteLine($"Error in RunTimeLineAsync: {ex}");
+            }
 
+            try
+            {
                 await Task.Delay(1000, cancellationToken);
             }
+            catch (TaskCanceledException)
+            {
+                return;
+            }
         }
-        catch (TaskCanceledException)
+    }
+
+    private void Tick()
+    {
+        currentTime += (int)CurrentPlayState;
+
+        if (currentTime <= Duration)
         {
-            // Handle cancellation if necessary
+            while (TimeLineEvents.TryPeek(out var timeLineEvent) && timeLineEvent.ExecutionTime <= currentTime)
+            {
+                // dequeue first, so an event whose update fails is not retried every tick
+                TimeLineEvents.Dequeue();
+                timeLineEvent.Address.Update(timeLineEvent.IsActive);
+            }
         }
-        catch (Exception ex)
+        else
         {
-            // Handle other exceptions
-            Console.WriteLine($"Error in RunTimeLineAsync: {ex.Message}");
+            Console.WriteLine("Resetting Timeline");
+            Reset();
+        }
+    }
+
+    /// <summary>
+    /// The next event to be executed, or null if there is none left in this cycle.
+    /// </summary>
+    public TimeLineEvent? NextEvent
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return TimeLineEvents.TryPeek(out var next) ? next : null;
+            }
         }
     }
 
@@ -92,8 +119,14 @@ public class TimeLineController
 
     private void GenerateTimeLineEventsForEvent(List<TimeLineEvent> list, Event e)
     {
-        list.Add(new TimeLineEvent(true, e.GetEventStartPercent() * (float)Duration, _memoryController.GetMemoryAddressForIndex(e.Address), e.Name));
-        list.Add(new TimeLineEvent(false, e.GetEventEndPercent() * (float)Duration, _memoryController.GetMemoryAddressForIndex(e.Address), e.Name));
+        if (!_memoryController.TryGetMemoryAddress(e.Address, out var address))
+        {
+            Console.WriteLine($"Skipping event '{e.Name}': memory address {e.Address} does not exist");
+            return;
+        }
+
+        list.Add(new TimeLineEvent(true, e.GetEventStartPercent() * (float)Duration, address, e.Name));
+        list.Add(new TimeLineEvent(false, e.GetEventEndPercent() * (float)Duration, address, e.Name));
     }
 
     private void Reset()
@@ -106,9 +139,14 @@ public class TimeLineController
 
     public void CompleteReset()
     {
-        Duration = _settingsManager.TimelineDuration;
-        GenerateTimeLine();//generating the first set of Events so that the old set of precalculated Events also Regenerated.
-        Reset();
+        lock (_sync)
+        {
+            Duration = _settingsManager.TimelineDuration;
+            // replace the precalculated next cycle as well, it was generated with the old settings
+            UpcomingTimeLineEvents = new List<TimeLineEvent>();
+            GenerateTimeLine();
+            Reset();
+        }
     }
 
     public void SetPlayState(TimeLinePlayState playState)
@@ -118,10 +156,12 @@ public class TimeLineController
 
     public void SkipToNextEvent()
     {
-        if (TimeLineEvents.Count > 0)
+        lock (_sync)
         {
-            var nextEvent = TimeLineEvents.Peek();
-            currentTime = (int)nextEvent.ExecutionTime;
+            if (TimeLineEvents.TryPeek(out var nextEvent))
+            {
+                currentTime = nextEvent.ExecutionTime;
+            }
         }
     }
 
