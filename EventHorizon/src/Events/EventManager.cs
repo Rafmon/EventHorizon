@@ -8,9 +8,20 @@ namespace EventHorizon.src.Events
 {
     public class EventManager
     {
-        public List<Event> Events { get; }
+        private static readonly JsonSerializerOptions ExportOptions = new() { WriteIndented = true };
+
+        // shared between all UI sessions and the timeline thread, guarded by _lock
+        private readonly List<Event> _events;
+        private readonly object _lock = new();
         private readonly IServiceScopeFactory _scopeFactory;
 
+        /// <summary>
+        /// A snapshot of the current events, safe to iterate.
+        /// </summary>
+        public List<Event> Events
+        {
+            get { lock (_lock) { return new List<Event>(_events); } }
+        }
 
         public EventManager(IServiceScopeFactory scopeFactory)
         {
@@ -18,20 +29,39 @@ namespace EventHorizon.src.Events
             using (var scope = _scopeFactory.CreateScope())
             {
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                Events = dbContext.Events.ToList();
-            }
-            if (Events.Count <= 0)
-            {
-                CreateSomeEvents();
+                _events = dbContext.Events.ToList();
+
+                if (_events.Count <= 0)
+                {
+                    CreateSomeEvents();
+                    dbContext.Events.AddRange(_events);
+                    dbContext.SaveChanges();
+                }
             }
         }
 
+        public Event? GetEvent(Guid id)
+        {
+            lock (_lock) { return _events.FirstOrDefault(e => e.ID == id); }
+        }
 
         public void RemoveEvent(Event e)
         {
             if (e == null) return;
 
-            Events.Remove(e);
+            lock (_lock) { _events.RemoveAll(x => x.ID == e.ID); }
+            using (var scope = _scopeFactory.CreateScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                dbContext.Events.Where(x => x.ID == e.ID).ExecuteDelete();
+            }
+        }
+
+        public void AddEvent(Event e)
+        {
+            if (e == null) return;
+
+            lock (_lock) { _events.Add(e); }
             using (var scope = _scopeFactory.CreateScope())
             {
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -40,54 +70,96 @@ namespace EventHorizon.src.Events
             }
         }
 
-        public void AddEvent(Event e)
+        /// <summary>
+        /// Replaces the event with the same ID by the given one.
+        /// </summary>
+        public void UpdateEvent(Event e)
         {
             if (e == null) return;
 
-            Events.Add(e);
+            lock (_lock)
+            {
+                var index = _events.FindIndex(x => x.ID == e.ID);
+                if (index >= 0)
+                    _events[index] = e;
+                else
+                    _events.Add(e);
+            }
             using (var scope = _scopeFactory.CreateScope())
             {
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                dbContext.Events.Remove(e);
+                var stored = dbContext.Events.Find(e.ID);
+                if (stored == null)
+                    dbContext.Events.Add(e);
+                else
+                    dbContext.Entry(stored).CurrentValues.SetValues(e);
                 dbContext.SaveChanges();
             }
         }
 
-        public void ImportEventsFromJson(string uploadedFileContent)
+        /// <summary>
+        /// Moves an event to a new position in the list (display order only, not persisted).
+        /// </summary>
+        public void MoveEvent(Event e, int newIndex)
         {
-            if (!string.IsNullOrEmpty(uploadedFileContent))
+            lock (_lock)
             {
-                try
-                {
-                    var scope = _scopeFactory.CreateScope();
-                    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                    var newEvents = JsonSerializer.Deserialize<List<Event>>(uploadedFileContent);
+                var oldIndex = _events.FindIndex(x => x.ID == e.ID);
+                if (oldIndex < 0 || newIndex < 0 || newIndex >= _events.Count) return;
 
-                    if (newEvents != null && newEvents.Any())
-                    {
-                        // Clear current events in the database if necessary
-                        dbContext.Events.RemoveRange(dbContext.Events);
-
-                        // Add new events
-                        dbContext.Events.AddRange(newEvents);
-                        dbContext.SaveChanges();
-
-                        // Update the in-memory Events list
-                        Events.Clear();
-                        Events.AddRange(newEvents);
-
-                        Console.WriteLine("Events imported and saved successfully.");
-                    }
-                    else
-                    {
-                        Console.WriteLine("No valid events found in the uploaded file.");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"Error importing events: {ex.Message}");
-                }
+                var moved = _events[oldIndex];
+                _events.RemoveAt(oldIndex);
+                _events.Insert(newIndex, moved);
             }
+        }
+
+        public string ExportEventsToJson()
+        {
+            return JsonSerializer.Serialize(Events, ExportOptions);
+        }
+
+        /// <summary>
+        /// Replaces all events with the ones from the given json.
+        /// </summary>
+        /// <returns>false if the content contains no valid events.</returns>
+        public bool ImportEventsFromJson(string uploadedFileContent)
+        {
+            if (string.IsNullOrEmpty(uploadedFileContent)) return false;
+
+            List<Event>? newEvents;
+            try
+            {
+                newEvents = JsonSerializer.Deserialize<List<Event>>(uploadedFileContent);
+            }
+            catch (JsonException ex)
+            {
+                Console.WriteLine($"Error importing events: {ex.Message}");
+                return false;
+            }
+
+            if (newEvents == null || !newEvents.Any())
+            {
+                Console.WriteLine("No valid events found in the uploaded file.");
+                return false;
+            }
+
+            using (var scope = _scopeFactory.CreateScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                using var transaction = dbContext.Database.BeginTransaction();
+                dbContext.Events.ExecuteDelete();
+                dbContext.Events.AddRange(newEvents);
+                dbContext.SaveChanges();
+                transaction.Commit();
+            }
+
+            lock (_lock)
+            {
+                _events.Clear();
+                _events.AddRange(newEvents);
+            }
+            Console.WriteLine("Events imported and saved successfully.");
+            return true;
         }
 
         private void CreateSomeEvents()
@@ -97,21 +169,21 @@ namespace EventHorizon.src.Events
             e112.EventEnd = new TimeOnly(17, 30);
             e112.Address = 112;
             e112.Name = "Eisdiele";
-            Events.Add(e112);
+            _events.Add(e112);
 
             Event e113 = new Event();
             e113.EventStart = new TimeOnly(10, 00);
             e113.EventEnd = new TimeOnly(18, 00);
             e113.Address = 113;
             e113.Name = "Geschäft";
-            Events.Add(e113);
+            _events.Add(e113);
 
             Event e114 = new Event();
             e114.EventStart = new TimeOnly(14, 30);
             e114.EventEnd = new TimeOnly(00, 30);
             e114.Address = 114;
             e114.Name = "Türmchen auf der Mauer";
-            Events.Add(e114);
+            _events.Add(e114);
 
             Event e115 = new Event();
             e115.EventStart = new TimeOnly(18, 12);
@@ -120,56 +192,56 @@ namespace EventHorizon.src.Events
             e115.IsEventStartRandom = true;
             e115.IsEventEndRandom = true;
             e115.Name = "normales haus";
-            Events.Add(e115);
+            _events.Add(e115);
 
             Event e116 = new Event();
             e116.EventStart = new TimeOnly(11, 30);
             e116.EventEnd = new TimeOnly(19, 30);
             e116.Address = 114;
             e116.Name = "laden";
-            Events.Add(e116);
+            _events.Add(e116);
 
             Event e117 = new Event();
             e117.EventStart = new TimeOnly(17, 00);
             e117.EventEnd = new TimeOnly(23, 30);
             e117.Address = 117;
             e117.Name = "Wirtschaft";
-            Events.Add(e117);
+            _events.Add(e117);
 
             Event e118 = new Event();
             e118.EventStart = new TimeOnly(17, 30);
             e118.EventEnd = new TimeOnly(6, 30);
             e118.Address = 118;
             e118.Name = "Lichter neue stadt";
-            Events.Add(e118);
+            _events.Add(e118);
 
             Event e119 = new Event();
             e119.EventStart = new TimeOnly(16, 30);
             e119.EventEnd = new TimeOnly(7, 30);
             e119.Address = 119;
             e119.Name = "Lichter altstadt";
-            Events.Add(e119);
+            _events.Add(e119);
 
             Event e120 = new Event();
             e120.EventStart = new TimeOnly(11, 30);
             e120.EventEnd = new TimeOnly(19, 30);
             e120.Address = 120;
             e120.Name = "Gaststätte";
-            Events.Add(e120);
+            _events.Add(e120);
 
             Event e121 = new Event();
             e121.EventStart = new TimeOnly(15, 30);
             e121.EventEnd = new TimeOnly(00, 00);
             e121.Address = 121;
             e121.Name = "Gaststätte";
-            Events.Add(e121);
+            _events.Add(e121);
 
             Event e122 = new Event();
             e122.EventStart = new TimeOnly(11, 00);
             e122.EventEnd = new TimeOnly(19, 00);
             e122.Address = 122;
             e122.Name = "Geschäft";
-            Events.Add(e122);
+            _events.Add(e122);
 
             Event e123 = new Event();
             e123.EventStart = new TimeOnly(17, 30);
@@ -178,14 +250,14 @@ namespace EventHorizon.src.Events
             e123.Name = "Wohnhaus";
             e123.IsEventStartRandom = true;
             e123.IsEventEndRandom = true;
-            Events.Add(e123);
+            _events.Add(e123);
 
             Event e124 = new Event();
             e124.EventStart = new TimeOnly(10, 00);
             e124.EventEnd = new TimeOnly(17, 30);
             e124.Address = 124;
             e124.Name = "Geschäft";
-            Events.Add(e124);
+            _events.Add(e124);
 
             Event e125 = new Event();
             e125.EventStart = new TimeOnly(20, 00);
@@ -194,21 +266,21 @@ namespace EventHorizon.src.Events
             e125.IsEventStartRandom = true;
             e125.IsEventEndRandom = true;
             e125.Name = "Wohnhaus Römerzeile Ecke";
-            Events.Add(e125);
+            _events.Add(e125);
 
             Event e126 = new Event();
             e126.EventStart = new TimeOnly(10, 30);
             e126.EventEnd = new TimeOnly(00, 30);
             e126.Address = 126;
             e126.Name = "Kirche";
-            Events.Add(e126);
+            _events.Add(e126);
 
             Event e127 = new Event();
             e127.EventStart = new TimeOnly(6, 30);
             e127.EventEnd = new TimeOnly(13, 30);
             e127.Address = 127;
             e127.Name = "Feinkostladen";
-            Events.Add(e127);
+            _events.Add(e127);
 
         }
 

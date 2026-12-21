@@ -58,6 +58,8 @@ namespace EventHorizon.src.Events
             return TimeToPercentCalculator.GetTimeInPercent(time);
         }
 
+        public Event Clone() => (Event)MemberwiseClone();
+
         public override string ToString() => Address.ToString();
     }
 }

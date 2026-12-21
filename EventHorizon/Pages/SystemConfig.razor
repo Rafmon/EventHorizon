@@ -69,12 +69,6 @@
     private void SaveSettings()
     {
         Settings.SaveSettings();
-        // Write the uploaded file content to events.json if a file was uploaded
-        if (!string.IsNullOrEmpty(uploadedFileContent))
-        {
-            EventManager.ImportEventsFromJson(uploadedFileContent);
-        }
-        // Save settings logic (e.g., writing to a file)
         Console.WriteLine("Settings Saved");
     }
 
@@ -102,8 +96,7 @@
     {
         try
         {
-            // Read the events.json file
-            var json = System.IO.File.ReadAllText("save/events.json");
+            var json = EventManager.ExportEventsToJson();
 
             // Invoke the JavaScript function to download the file
             await js.InvokeVoidAsync("downloadFile", "events.json", json);
@@ -137,19 +130,15 @@
     {
         if (!string.IsNullOrEmpty(uploadedFileContent))
         {
-            // Write to events.json and update EventManager
-            System.IO.File.WriteAllText("save/events.json", uploadedFileContent);
-
-            // Deserialize and load into EventManager
-            var newEvents = System.Text.Json.JsonSerializer.Deserialize<List<Event>>(uploadedFileContent);
-            if (newEvents != null)
+            if (EventManager.ImportEventsFromJson(uploadedFileContent))
             {
-                EventManager.Events.Clear();
-                EventManager.Events.AddRange(newEvents);
+                isUploadConfirmed = true;
+                uploadStatus = "Events wurden erfolgreich geladen!";
             }
-
-            isUploadConfirmed = true;
-            uploadStatus = "Events wurden erfolgreich geladen!";
+            else
+            {
+                uploadStatus = "Die Datei enthält keine gültigen Events.";
+            }
             StateHasChanged();
         }
     }

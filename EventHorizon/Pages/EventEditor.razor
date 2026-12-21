@@ -75,7 +75,7 @@
                 <InputSelect @bind-Value="EventToEdit.Address" class="form-control" id="eventAddress">
                     @foreach (var address in MemoryController.GetMemoryAddresses())
                     {
-                        <option value="@address">@address</option>
+                        <option value="@address.Key">@address.Key – @address.Value.Name</option>
                     }
                 </InputSelect>
             </div>
@@ -113,8 +113,8 @@ else
         }
         else
         {
-            // Load existing event
-            EventToEdit = EventManager.Events.FirstOrDefault(e => e.ID == eventId);
+            // Edit a copy, so cancelling leaves the event untouched
+            EventToEdit = EventManager.GetEvent(eventId.Value)?.Clone();
             if (EventToEdit == null)
             {
                 // No event found, return to event list
@@ -125,11 +125,13 @@ else
 
     private void HandleValidSubmit()
     {
-        if (isNewEvent && EventToEdit != null)
+        if (EventToEdit != null)
         {
-            EventManager.AddEvent(EventToEdit);
+            if (isNewEvent)
+                EventManager.AddEvent(EventToEdit);
+            else
+                EventManager.UpdateEvent(EventToEdit);
         }
-        // Save changes and return
         ReturnToEventsPage();
     }
 
