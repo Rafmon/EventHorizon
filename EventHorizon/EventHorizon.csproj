@@ -25,6 +25,33 @@
     <PackageReference Include="System.Device.Gpio" Version="2.2.0" />
     <PackageReference Include="Iot.Device.Bindings" Version="2.2.0" />
   </ItemGroup>
+  <!--
+    Embeds where the build comes from, shown in the settings (see src/Util/AppVersion.cs):
+    the nearest release tag with the commits since, the branch and the commit.
+    Builds without git (e.g. Dockerfile.dev, which does not copy .git) simply get no values.
+  -->
+  <Target Name="EmbedGitInfo" BeforeTargets="GetAssemblyAttributes">
+    <Exec Command="git describe --tags --long --dirty --always" ConsoleToMSBuild="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitDescribe" />
+      <Output TaskParameter="ExitCode" PropertyName="GitDescribeExitCode" />
+    </Exec>
+    <!-- CI checks out a detached HEAD, GitHub Actions passes the branch or tag name -->
+    <PropertyGroup Condition="'$(GITHUB_REF_NAME)' != ''">
+      <GitBranch>$(GITHUB_REF_NAME)</GitBranch>
+    </PropertyGroup>
+    <Exec Condition="'$(GitBranch)' == ''" Command="git rev-parse --abbrev-ref HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitBranchOutput" />
+      <Output TaskParameter="ExitCode" PropertyName="GitBranchExitCode" />
+    </Exec>
+    <PropertyGroup Condition="'$(GitBranch)' == '' and '$(GitBranchExitCode)' == '0'">
+      <GitBranch>$(GitBranchOutput)</GitBranch>
+    </PropertyGroup>
+    <ItemGroup>
+      <AssemblyMetadata Include="GitDescribe" Value="$(GitDescribe)" Condition="'$(GitDescribeExitCode)' == '0'" />
+      <AssemblyMetadata Include="GitBranch" Value="$(GitBranch)" Condition="'$(GitDescribeExitCode)' == '0' and '$(GitBranch)' != ''" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <Folder Include="Migrations\" />
     <Folder Include="src\Memory\" />
