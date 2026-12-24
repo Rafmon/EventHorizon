@@ -6,31 +6,36 @@
 @inherits BaseComponent;
 @using EventHorizon.src.Ui;
 
-<h3>@(isNewEvent ? "Neues Event erstellen" : "Event bearbeiten")</h3>
+<h3>@(isNewEvent ? I18n.Translate("EventCreateTitle") : I18n.Translate("EventEditTitle"))</h3>
 
 @if (EventToEdit != null)
 {
     <EditForm Model="EventToEdit" OnValidSubmit="HandleValidSubmit">
         <DataAnnotationsValidator />
-        <ValidationSummary />
 
         <!-- Name -->
         <div class="row mb-3">
-            <label for="eventName" class="col-sm-2 col-form-label">Name</label>
-            <div class="col-sm-2">
+            <label for="eventName" class="col-md-3 col-lg-2 col-form-label">@I18n.Translate("EventName")</label>
+            <div class="col-md-6 col-lg-4">
                 <InputText @bind-Value="EventToEdit.Name" class="form-control" id="eventName" />
+                @if (context.GetValidationMessages(() => EventToEdit.Name).Any())
+                {
+                    <div class="validation-message">@I18n.Translate("EventNameRequired")</div>
+                }
             </div>
         </div>
 
         <!-- Start time and Random Start -->
         <div class="row mb-3 align-items-center">
-            <label for="eventStart" class="col-sm-2 col-form-label">Startzeit</label>
-            <div class="col-sm-2">
+            <label for="eventStart" class="col-md-3 col-lg-2 col-form-label">@I18n.Translate("EventStart")</label>
+            <div class="col-md-6 col-lg-4">
                 <TimeOnlyInput @bind-Value="EventToEdit.EventStart" class="form-control" id="eventStart" />
             </div>
-            <div class="col-sm-2 form-check">
-                <InputCheckbox @bind-Value="EventToEdit.IsEventStartRandom" class="form-check-input" id="randomStartCheck" />
-                <label class="form-check-label" for="randomStartCheck">Zufälliger Start</label>
+            <div class="col-md-auto">
+                <div class="form-check">
+                    <InputCheckbox @bind-Value="EventToEdit.IsEventStartRandom" class="form-check-input" id="randomStartCheck" />
+                    <label class="form-check-label" for="randomStartCheck">@I18n.Translate("EventRandomStart")</label>
+                </div>
             </div>
         </div>
 
@@ -38,8 +43,8 @@
         @if (EventToEdit.IsEventStartRandom)
         {
             <div class="row mb-3">
-                <label for="eventStartOffset" class="col-sm-2 col-form-label">Start-Offset</label>
-                <div class="col-sm-2">
+                <label for="eventStartOffset" class="col-md-3 col-lg-2 col-form-label">@I18n.Translate("EventStartOffset")</label>
+                <div class="col-md-6 col-lg-4">
                     <TimeOnlyInput @bind-Value="EventToEdit.EventStartOffset" class="form-control" id="eventStartOffset" />
                 </div>
             </div>
@@ -47,13 +52,15 @@
 
         <!-- End time and Random End -->
         <div class="row mb-3 align-items-center">
-            <label for="eventEnd" class="col-sm-2 col-form-label">Endzeit</label>
-            <div class="col-sm-2">
+            <label for="eventEnd" class="col-md-3 col-lg-2 col-form-label">@I18n.Translate("EventEnd")</label>
+            <div class="col-md-6 col-lg-4">
                 <TimeOnlyInput @bind-Value="EventToEdit.EventEnd" class="form-control" id="eventEnd" />
             </div>
-            <div class="col-sm-2 form-check">
-                <InputCheckbox @bind-Value="EventToEdit.IsEventEndRandom" class="form-check-input" id="randomEndCheck" />
-                <label class="form-check-label" for="randomEndCheck">Zufälliges Ende</label>
+            <div class="col-md-auto">
+                <div class="form-check">
+                    <InputCheckbox @bind-Value="EventToEdit.IsEventEndRandom" class="form-check-input" id="randomEndCheck" />
+                    <label class="form-check-label" for="randomEndCheck">@I18n.Translate("EventRandomEnd")</label>
+                </div>
             </div>
         </div>
 
@@ -61,8 +68,8 @@
         @if (EventToEdit.IsEventEndRandom)
         {
             <div class="row mb-3">
-                <label for="eventEndOffset" class="col-sm-2 col-form-label">End-Offset</label>
-                <div class="col-sm-2">
+                <label for="eventEndOffset" class="col-md-3 col-lg-2 col-form-label">@I18n.Translate("EventEndOffset")</label>
+                <div class="col-md-6 col-lg-4">
                     <TimeOnlyInput @bind-Value="EventToEdit.EventEndOffset" class="form-control" id="eventEndOffset" />
                 </div>
             </div>
@@ -70,8 +77,8 @@
 
         <!-- Address -->
         <div class="row mb-3">
-            <label for="eventAddress" class="col-sm-2 col-form-label">Adresse</label>
-            <div class="col-sm-2">
+            <label for="eventAddress" class="col-md-3 col-lg-2 col-form-label">@I18n.Translate("Address")</label>
+            <div class="col-md-6 col-lg-4">
                 <InputSelect @bind-Value="EventToEdit.Address" class="form-control" id="eventAddress">
                     @foreach (var address in MemoryController.GetMemoryAddresses())
                     {
@@ -83,10 +90,10 @@
 
         <!-- Buttons -->
         <div class="row mb-3">
-            <div class="col-sm-2"></div>
-            <div class="col-sm-6">
-                <button type="submit" class="btn btn-success me-2">Speichern</button>
-                <button type="button" class="btn btn-secondary" @onclick="ReturnToEventsPage">Abbrechen</button>
+            <div class="col-md-3 col-lg-2"></div>
+            <div class="col-md-9 col-lg-10">
+                <button type="submit" class="btn btn-success me-2">@I18n.Translate("SaveButton")</button>
+                <button type="button" class="btn btn-secondary" @onclick="ReturnToEventsPage">@I18n.Translate("CancelButton")</button>
             </div>
         </div>
 
@@ -94,7 +101,7 @@
 }
 else
 {
-    <p>Lade Daten...</p>
+    <p>@I18n.Translate("EventLoading")</p>
 }
 
 @code {
@@ -106,6 +113,8 @@ else
 
     protected override void OnInitialized()
     {
+        base.OnInitialized();
+
         if (eventId == null || eventId == Guid.Empty)
         {
             EventToEdit = new Event();
