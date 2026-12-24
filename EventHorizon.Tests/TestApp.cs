@@ -3,11 +3,16 @@ using EventHorizon.src.Memory;
 using EventHorizon.src.Util;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+// every TestApp changes the working directory of the process
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
 
 namespace EventHorizon.Tests
 {
     /// <summary>
     /// The services of the app with simulated devices and an own temporary database.
+    /// The working directory is a temporary one as well, because backups are written relative to it.
     /// The timeline is not running, tests move the clock with <see cref="TickTo"/> or Tick.
     /// </summary>
     public sealed class TestApp : IDisposable
@@ -16,6 +21,7 @@ namespace EventHorizon.Tests
         public const int MinuteDuration = 24 * 60;
 
         private readonly string _directory = Directory.CreateTempSubdirectory("EventHorizonTests").FullName;
+        private readonly string _previousDirectory = Directory.GetCurrentDirectory();
         private readonly ServiceProvider _services;
 
         public EventManager Events { get; }
@@ -24,6 +30,7 @@ namespace EventHorizon.Tests
 
         public TestApp(IEnumerable<Event> events, int duration = MinuteDuration, Random? random = null)
         {
+            Directory.SetCurrentDirectory(_directory);
             var services = new ServiceCollection();
             services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlite($"Data Source={Path.Combine(_directory, "app.db")};Pooling=False"));
@@ -93,6 +100,7 @@ namespace EventHorizon.Tests
         public void Dispose()
         {
             _services.Dispose();
+            Directory.SetCurrentDirectory(_previousDirectory);
             Directory.Delete(_directory, true);
         }
 
