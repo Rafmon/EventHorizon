@@ -1,11 +1,15 @@
 ﻿@inject TimeLineController TimeLineController
 @using EventHorizon.src.TimeLine
+@using EventHorizon.src.Ui
+@inherits BaseComponent
 
 <div class="timeline-control-container">
-    <button class="btn btn-outline-primary" @onclick="()=> SetPlayState(TimeLinePlayState.Pause)" disabled="@IsCurrentState(TimeLinePlayState.Pause)">
+    <button class="btn btn-outline-primary" @onclick="()=> SetPlayState(TimeLinePlayState.Pause)" disabled="@IsCurrentState(TimeLinePlayState.Pause)"
+            aria-label="@I18n.Translate("TimelinePauseButton")" title="@I18n.Translate("TimelinePauseButton")">
         <span class="oi oi-media-pause" aria-hidden="true"></span>
     </button>
-    <button class="btn btn-outline-primary" @onclick="()=> SetPlayState(TimeLinePlayState.Play)" disabled="@IsCurrentState(TimeLinePlayState.Play)">
+    <button class="btn btn-outline-primary" @onclick="()=> SetPlayState(TimeLinePlayState.Play)" disabled="@IsCurrentState(TimeLinePlayState.Play)"
+            aria-label="@I18n.Translate("TimelinePlayButton")" title="@I18n.Translate("TimelinePlayButton")">
         <span class="oi oi-media-play" aria-hidden="true"></span>
     </button>
     <button class="btn btn-outline-primary" @onclick="()=> SetPlayState(TimeLinePlayState.X2)" disabled="@IsCurrentState(TimeLinePlayState.X2)">
@@ -15,7 +19,7 @@
         5x
     </button>
     <button class="btn btn-outline-success" @onclick="SkipToNextEvent" disabled="@(TimeLineController.NextEvent == null)">
-        <span class="oi oi-media-skip-forward" aria-hidden="true"></span> Next Event
+        <span class="oi oi-media-skip-forward" aria-hidden="true"></span> @I18n.Translate("TimelineNextEventButton")
     </button>
 </div>
 
