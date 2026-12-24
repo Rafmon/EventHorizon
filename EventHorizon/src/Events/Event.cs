@@ -29,35 +29,6 @@ namespace EventHorizon.src.Events
             ID = Guid.NewGuid();
         }
 
-        /// <summary>
-        /// Calculates the event start time as a percentage of the day.
-        /// If the event has a random start time offset, it will be included.
-        /// </summary>
-        /// <returns>Start time as a percentage.</returns>
-        public float GetEventStartPercent()
-        {
-            return CalculateTimeInPercent(EventStart, EventStartOffset, IsEventStartRandom);
-        }
-
-        /// <summary>
-        /// Calculates the event end time as a percentage of the day.
-        /// If the event has a random end time offset, it will be included.
-        /// </summary>
-        /// <returns>End time as a percentage.</returns>
-        public float GetEventEndPercent()
-        {
-            return CalculateTimeInPercent(EventEnd, EventEndOffset, IsEventEndRandom);
-        }
-
-        private float CalculateTimeInPercent(TimeOnly time, TimeOnly offset, bool hasRandomTimeOffset)
-        {
-            if (hasRandomTimeOffset)
-            {
-                return TimeToPercentCalculator.GetTimeInPercent(RandomTimeOffsetGenerator.GetTimeOffset(time, offset));
-            }
-            return TimeToPercentCalculator.GetTimeInPercent(time);
-        }
-
         public Event Clone() => (Event)MemberwiseClone();
 
         public override string ToString() => Address.ToString();

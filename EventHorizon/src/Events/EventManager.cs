@@ -24,6 +24,12 @@ namespace EventHorizon.src.Events
             get { lock (_lock) { return new List<Event>(_events); } }
         }
 
+        /// <summary>
+        /// Raised after events were added, changed, removed or imported, on the thread that made the change.
+        /// Never raised while the internal lock is held, so handlers may read <see cref="Events"/>.
+        /// </summary>
+        public event Action? EventsChanged;
+
         public EventManager(IServiceScopeFactory scopeFactory)
         {
             _scopeFactory = scopeFactory;
@@ -51,6 +57,7 @@ namespace EventHorizon.src.Events
             if (e == null) return;
 
             lock (_lock) { _events.RemoveAll(x => x.ID == e.ID); }
+            EventsChanged?.Invoke();
             using (var scope = _scopeFactory.CreateScope())
             {
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -63,6 +70,7 @@ namespace EventHorizon.src.Events
             if (e == null) return;
 
             lock (_lock) { _events.Add(e); }
+            EventsChanged?.Invoke();
             using (var scope = _scopeFactory.CreateScope())
             {
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -86,6 +94,7 @@ namespace EventHorizon.src.Events
                 else
                     _events.Add(e);
             }
+            EventsChanged?.Invoke();
             using (var scope = _scopeFactory.CreateScope())
             {
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -173,6 +182,7 @@ namespace EventHorizon.src.Events
                 _events.Clear();
                 _events.AddRange(newEvents);
             }
+            EventsChanged?.Invoke();
             Console.WriteLine("Events imported and saved successfully.");
             return true;
         }

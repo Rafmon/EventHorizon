@@ -5,6 +5,8 @@ VisualStudioVersion = 17.6.33723.286
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "EventHorizon", "EventHorizon\EventHorizon.csproj", "{922B1360-8001-425C-BCCD-F024BF2B79AD}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "EventHorizon.Tests", "EventHorizon.Tests\EventHorizon.Tests.csproj", "{5C0E3B1A-7D0B-4B0E-9C35-2F6B1D7A4E90}"
+EndProject
 Project("{E53339B2-1760-4266-BCC7-CA923CBCF16C}") = "docker-compose", "docker-compose.dcproj", "{B850B878-7B93-48A8-BBAC-313190E8B668}"
 EndProject
 Global
@@ -17,6 +19,10 @@ Global
 		{922B1360-8001-425C-BCCD-F024BF2B79AD}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{922B1360-8001-425C-BCCD-F024BF2B79AD}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{922B1360-8001-425C-BCCD-F024BF2B79AD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5C0E3B1A-7D0B-4B0E-9C35-2F6B1D7A4E90}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5C0E3B1A-7D0B-4B0E-9C35-2F6B1D7A4E90}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5C0E3B1A-7D0B-4B0E-9C35-2F6B1D7A4E90}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5C0E3B1A-7D0B-4B0E-9C35-2F6B1D7A4E90}.Release|Any CPU.Build.0 = Release|Any CPU
 		{B850B878-7B93-48A8-BBAC-313190E8B668}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{B850B878-7B93-48A8-BBAC-313190E8B668}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B850B878-7B93-48A8-BBAC-313190E8B668}.Release|Any CPU.ActiveCfg = Release|Any CPU
