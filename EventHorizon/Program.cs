@@ -46,7 +46,12 @@ Directory.CreateDirectory("data");
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate(); 
+    // Migrate() takes a lock that is stored in the database. If the power is cut while it is held,
+    // every later start would wait for it forever, so only take it when there is something to do.
+    if (db.Database.GetPendingMigrations().Any())
+    {
+        db.Database.Migrate();
+    }
 }
 
 // Configure the HTTP request pipeline.
@@ -55,11 +60,10 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error");
 }
 
-app.UseStaticFiles();
-
 app.UseRouting();
 
+// lets browsers revalidate the files, so an update never runs with an outdated blazor.server.js
+app.MapStaticAssets();
 app.MapBlazorHub();
 app.MapFallbackToPage("/_Host");
-app.UseDeveloperExceptionPage();
 app.Run();
