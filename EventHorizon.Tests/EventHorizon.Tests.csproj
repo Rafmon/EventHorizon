@@ -2,9 +2,7 @@
 
   <PropertyGroup>
     <!-- has to match the target framework of EventHorizon.csproj -->
-    <TargetFramework>net8.0</TargetFramework>
-    <!-- also run on machines that only have a newer ASP.NET Core runtime -->
-    <RollForward>Major</RollForward>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
