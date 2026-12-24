@@ -66,5 +66,4 @@ app.UseRouting();
 app.MapStaticAssets();
 app.MapBlazorHub();
 app.MapFallbackToPage("/_Host");
-app.UseDeveloperExceptionPage();
 app.Run();

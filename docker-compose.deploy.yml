@@ -4,7 +4,7 @@ services:
     ports:
       - "80:80"
     environment:
-      ASPNETCORE_ENVIRONMENT: "Development"
+      ASPNETCORE_ENVIRONMENT: "Production"
     restart: always
     volumes:
       - sqlite_data:/app/data
