@@ -10,7 +10,7 @@ namespace EventHorizon.src.Util
 
         public bool SimulateI2CDevices { get; set; } = false;
         public bool InvertMemoryOutputs { get; set; } = false;
-        public int TimelineDuration { get; set; } = 180;
+        public int TimelineDuration { get; set; } = Settings.DefaultTimelineDuration;
 
         public SettingsManager(IServiceScopeFactory scopeFactory)
         {
@@ -28,8 +28,24 @@ namespace EventHorizon.src.Util
             }
         }
 
-        public void SaveSettings()
+        /// <summary>
+        /// A copy of the current settings to edit. Changes take effect with <see cref="SaveSettings"/>.
+        /// </summary>
+        public Settings GetSettings() => new()
         {
+            SimulateI2CDevices = SimulateI2CDevices,
+            InvertMemoryOutputs = InvertMemoryOutputs,
+            TimelineDuration = TimelineDuration
+        };
+
+        /// <summary>
+        /// Stores the given settings, then applies them and restarts the timeline.
+        /// </summary>
+        public void SaveSettings(Settings settings)
+        {
+            if (!Settings.IsValidTimelineDuration(settings.TimelineDuration))
+                throw new ArgumentOutOfRangeException(nameof(settings), settings.TimelineDuration, "Invalid timeline duration");
+
             using var scope = _scopeFactory.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var settingsEntity = dbContext.Settings.Find(1);
@@ -38,21 +54,24 @@ namespace EventHorizon.src.Util
                 settingsEntity = new Settings
                 {
                     Id = 1,
-                    SimulateI2CDevices = SimulateI2CDevices,
-                    InvertMemoryOutputs = InvertMemoryOutputs,
-                    TimelineDuration = TimelineDuration
+                    SimulateI2CDevices = settings.SimulateI2CDevices,
+                    InvertMemoryOutputs = settings.InvertMemoryOutputs,
+                    TimelineDuration = settings.TimelineDuration
                 };
                 dbContext.Settings.Add(settingsEntity);
             }
             else
             {
-                settingsEntity.SimulateI2CDevices = SimulateI2CDevices;
-                settingsEntity.InvertMemoryOutputs = InvertMemoryOutputs;
-                settingsEntity.TimelineDuration = TimelineDuration;
+                settingsEntity.SimulateI2CDevices = settings.SimulateI2CDevices;
+                settingsEntity.InvertMemoryOutputs = settings.InvertMemoryOutputs;
+                settingsEntity.TimelineDuration = settings.TimelineDuration;
                 dbContext.Settings.Update(settingsEntity);
             }
 
             dbContext.SaveChanges();
+            SimulateI2CDevices = settings.SimulateI2CDevices;
+            InvertMemoryOutputs = settings.InvertMemoryOutputs;
+            TimelineDuration = settings.TimelineDuration;
             Console.WriteLine("Settings saved. Resetting timeline");
             //cannot use DI to prevent DI init Circle
             scope.ServiceProvider.GetRequiredService<TimeLineController>().CompleteReset();
@@ -67,7 +86,15 @@ namespace EventHorizon.src.Util
             {
                 SimulateI2CDevices = settingsEntity.SimulateI2CDevices;
                 InvertMemoryOutputs = settingsEntity.InvertMemoryOutputs;
-                TimelineDuration = settingsEntity.TimelineDuration;
+                if (Settings.IsValidTimelineDuration(settingsEntity.TimelineDuration))
+                {
+                    TimelineDuration = settingsEntity.TimelineDuration;
+                }
+                else
+                {
+                    TimelineDuration = Settings.DefaultTimelineDuration;
+                    Console.WriteLine($"Ignoring invalid timeline duration {settingsEntity.TimelineDuration}, using {TimelineDuration}");
+                }
                 Console.WriteLine("Settings loaded.");
             }
             else

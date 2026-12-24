@@ -21,6 +21,8 @@
             <tr>
                 <th style="width:30px">@I18n.Translate("Address")</th>
                 <th>@I18n.Translate("EventName")</th>
+                <th>@I18n.Translate("EventStart")</th>
+                <th>@I18n.Translate("EventEnd")</th>
             </tr>
         </thead>
         <tbody>
@@ -31,7 +33,9 @@
                     <tr draggable="true" style="list-style-type:none; height:30px" @key="E.ID" tabindex="1"
                     @ondrop="@(()=> Drop(E))" @ondrag="@(()=> StartDrag(E))" @onclick="() => SetSelect(E)" @ondblclick="() => OnEventDoubleClick(E)" class="@DivCss(E)">
                         <td>@E.Address</td>
-                        <td>@E.Name</td>
+                        <td class="event-name">@E.Name</td>
+                        <td class="text-nowrap">@FormatTime(E.EventStart) @RandomMark(E.IsEventStartRandom, "EventRandomStart")</td>
+                        <td class="text-nowrap">@FormatTime(E.EventEnd) @RandomMark(E.IsEventEndRandom, "EventRandomEnd")</td>
                     </tr>
                 }
             }
@@ -39,6 +43,31 @@
     </table>
 </div>
 
+<p class="small text-muted">
+    <span class="oi oi-random" aria-hidden="true"></span> = @I18n.Translate("EventRandomLegend")
+</p>
+
+@if (EventToDelete != null)
+{
+    <div class="modal-backdrop show"></div>
+    <div class="modal d-block" role="dialog" aria-modal="true" aria-labelledby="deleteEventTitle" aria-describedby="deleteEventMessage"
+         tabindex="-1" @onkeydown="OnDeleteDialogKeyDown">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteEventTitle">@I18n.Translate("EventDeleteTitle")</h5>
+                </div>
+                <div class="modal-body event-name" id="deleteEventMessage">
+                    @I18n.Translate("EventDeleteMessage", EventToDelete.Name, EventToDelete.Address, FormatTime(EventToDelete.EventStart), FormatTime(EventToDelete.EventEnd))
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @ref="cancelDeleteButton" @onclick="CancelDelete">@I18n.Translate("CancelButton")</button>
+                    <button type="button" class="btn btn-danger" @onclick="ConfirmDelete">@I18n.Translate("DeleteButton")</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
 
 
 @code
@@ -74,14 +103,58 @@
         }
     }
 
+    // Deleting is permanent, so it has to be confirmed first
+    Event? EventToDelete = null;
+    ElementReference cancelDeleteButton;
+    bool focusCancelButton = false;
+
     void DeleteSelectedEvent()
     {
         if (SelectedEvent != null)
         {
-            EventManager.RemoveEvent(SelectedEvent);
+            // another session may have changed or deleted the event in the meantime
+            EventToDelete = EventManager.GetEvent(SelectedEvent.ID);
+            SelectedEvent = EventToDelete;
+            focusCancelButton = EventToDelete != null;
+        }
+    }
+
+    void ConfirmDelete()
+    {
+        if (EventToDelete != null)
+        {
+            EventManager.RemoveEvent(EventToDelete);
+            EventToDelete = null;
             SelectedEvent = null;
         }
     }
+
+    void CancelDelete()
+    {
+        EventToDelete = null;
+    }
+
+    void OnDeleteDialogKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            CancelDelete();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusCancelButton)
+        {
+            focusCancelButton = false;
+            await cancelDeleteButton.FocusAsync();
+        }
+    }
+
+    static string FormatTime(TimeOnly time) => time.ToString("HH\\:mm");
+
+    RenderFragment? RandomMark(bool isRandom, string labelKey) => !isRandom ? null :
+        @<span class="oi oi-random" role="img" title="@I18n.Translate(labelKey)" aria-label="@I18n.Translate(labelKey)"></span>;
 
     void CreateNewEvent()
     {

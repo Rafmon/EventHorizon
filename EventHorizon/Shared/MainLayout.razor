@@ -19,7 +19,7 @@
                 <TimeLineControl />
             </div>
             <div class="language-dropdown">
-                <select @onchange="ChangeLanguage" class="form-select">
+                <select @onchange="ChangeLanguage" class="form-select" aria-label="@I18n.Translate("LanguageLabel")">
                     @foreach (var language in availableLanguages)
                     {
                         <option value="@language.Key" selected="@I18n.IsCurrentLanguage(language.Key)">

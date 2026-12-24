@@ -2,12 +2,13 @@
 {
     public class RandomTimeOffsetGenerator
     {
-        internal static TimeOnly GetTimeOffset(TimeOnly start, TimeOnly offset)
+        /// <summary>
+        /// Maps a random draw in [0, 1) to whole minutes, evenly from 0 up to and including the offset.
+        /// </summary>
+        public static int GetOffsetMinutes(TimeOnly offset, double draw)
         {
-            var rnd = new Random(Guid.NewGuid().GetHashCode());
-            start.AddHours(rnd.Next(0, offset.Hour));
-            start.AddMinutes(rnd.Next(0, offset.Minute));
-            return start;
+            var maxMinutes = offset.Hour * 60 + offset.Minute;
+            return (int)(draw * (maxMinutes + 1));
         }
     }
 }

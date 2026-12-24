@@ -24,6 +24,12 @@ namespace EventHorizon.src.Events
             get { lock (_lock) { return new List<Event>(_events); } }
         }
 
+        /// <summary>
+        /// Raised after events were added, changed, removed or imported, on the thread that made the change.
+        /// Never raised while the internal lock is held, so handlers may read <see cref="Events"/>.
+        /// </summary>
+        public event Action? EventsChanged;
+
         public EventManager(IServiceScopeFactory scopeFactory)
         {
             _scopeFactory = scopeFactory;
@@ -51,6 +57,7 @@ namespace EventHorizon.src.Events
             if (e == null) return;
 
             lock (_lock) { _events.RemoveAll(x => x.ID == e.ID); }
+            EventsChanged?.Invoke();
             using (var scope = _scopeFactory.CreateScope())
             {
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -63,6 +70,7 @@ namespace EventHorizon.src.Events
             if (e == null) return;
 
             lock (_lock) { _events.Add(e); }
+            EventsChanged?.Invoke();
             using (var scope = _scopeFactory.CreateScope())
             {
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -86,6 +94,7 @@ namespace EventHorizon.src.Events
                 else
                     _events.Add(e);
             }
+            EventsChanged?.Invoke();
             using (var scope = _scopeFactory.CreateScope())
             {
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -120,36 +129,19 @@ namespace EventHorizon.src.Events
         }
 
         /// <summary>
-        /// Replaces all events with the ones from the given json.
+        /// Replaces all events with the ones from the given json, after saving a backup of the current ones.
         /// </summary>
         /// <returns>false if the content contains no valid events.</returns>
+        /// <exception cref="EventBackupException">The backup failed, nothing was replaced.</exception>
         public bool ImportEventsFromJson(string uploadedFileContent)
         {
-            if (string.IsNullOrEmpty(uploadedFileContent)) return false;
-
-            List<Event>? newEvents;
-            try
+            if (!EventImport.TryParse(uploadedFileContent, out var newEvents, out var error))
             {
-                newEvents = JsonSerializer.Deserialize<List<Event>>(uploadedFileContent);
-            }
-            catch (JsonException ex)
-            {
-                Console.WriteLine($"Error importing events: {ex.Message}");
+                Console.WriteLine($"Error importing events: {error?.MessageKey} {string.Join(", ", error?.Args ?? [])}");
                 return false;
             }
 
-            if (newEvents == null || newEvents.Count == 0 || newEvents.Any(e => e == null))
-            {
-                Console.WriteLine("No valid events found in the uploaded file.");
-                return false;
-            }
-
-            var duplicateIds = newEvents.GroupBy(e => e.ID).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
-            if (duplicateIds.Count > 0)
-            {
-                Console.WriteLine($"Error importing events: duplicate event IDs {string.Join(", ", duplicateIds)}");
-                return false;
-            }
+            var backup = EventBackup.Create(ExportEventsToJson());
 
             try
             {
@@ -167,12 +159,14 @@ namespace EventHorizon.src.Events
                 Console.WriteLine($"Error importing events: {ex.Message}");
                 return false;
             }
+            EventBackup.DeleteOldBackups(backup);
 
             lock (_lock)
             {
                 _events.Clear();
                 _events.AddRange(newEvents);
             }
+            EventsChanged?.Invoke();
             Console.WriteLine("Events imported and saved successfully.");
             return true;
         }
