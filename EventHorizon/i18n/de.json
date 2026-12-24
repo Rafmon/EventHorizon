@@ -50,6 +50,22 @@
   "ConfirmUploadButton": "Bestätigen",
 
   "SaveSettingsButton": "Einstellungen speichern",
+  "TimelineDurationRangeMessage": "Bitte eine ganze Zahl von {0} bis {1} Sekunden eingeben.",
+  "SettingsRestartHint": "Wird erst nach einem Neustart der App wirksam.",
+  "SettingsSavedMessage": "Einstellungen gespeichert.",
+  "SettingsSaveFailedMessage": "Die Einstellungen konnten nicht gespeichert werden.",
+  "UploadFailedMessage": "Die Datei konnte nicht hochgeladen werden.",
+  "UploadTooLargeMessage": "Die Datei ist zu groß. Erlaubt sind höchstens {0} KB.",
+  "ImportReplaceWarning": "Achtung: Alle vorhandenen Events ({0}) werden durch die Events aus {1} ({2}) ersetzt. Die vorhandenen Events werden vorher unter data/backups gesichert.",
+  "ImportSuccessMessage": "Import erfolgreich: {0} Events geladen.",
+  "ImportFailedMessage": "Der Import ist fehlgeschlagen. Die vorhandenen Events wurden nicht verändert.",
+  "ImportBackupFailedMessage": "Die vorhandenen Events konnten nicht gesichert werden. Der Import wurde abgebrochen, es wurde nichts verändert.",
+  "ImportInvalidFileMessage": "Die Datei enthält keine gültige Event-Liste.",
+  "ImportNoEventsMessage": "Die Datei enthält keine Events.",
+  "ImportInvalidEventMessage": "Event {0} in der Datei ist ungültig.",
+  "ImportMissingFieldMessage": "Bei Event {0} in der Datei fehlt das Feld {1}.",
+  "ImportInvalidAddressMessage": "Event {0} in der Datei hat die ungültige Adresse {1}. Erlaubt sind {2} bis {3}.",
+  "ImportDuplicateIdMessage": "Event {0} in der Datei hat eine doppelte ID: {1}",
 
   "ValidationErrorSummary": "Es sind einige Fehler aufgetreten:",
 

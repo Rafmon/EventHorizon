@@ -49,6 +49,22 @@
   "ConfirmUploadButton": "Confirm",
 
   "SaveSettingsButton": "Save Settings",
+  "TimelineDurationRangeMessage": "Please enter a whole number from {0} to {1} seconds.",
+  "SettingsRestartHint": "Takes effect only after the app has been restarted.",
+  "SettingsSavedMessage": "Settings saved.",
+  "SettingsSaveFailedMessage": "The settings could not be saved.",
+  "UploadFailedMessage": "The file could not be uploaded.",
+  "UploadTooLargeMessage": "The file is too large. The limit is {0} KB.",
+  "ImportReplaceWarning": "Warning: all existing events ({0}) will be replaced by the events from {1} ({2}). The existing events are saved under data/backups first.",
+  "ImportSuccessMessage": "Import successful: {0} events loaded.",
+  "ImportFailedMessage": "The import failed. The existing events were not changed.",
+  "ImportBackupFailedMessage": "The existing events could not be backed up. The import was cancelled, nothing was changed.",
+  "ImportInvalidFileMessage": "The file does not contain a valid list of events.",
+  "ImportNoEventsMessage": "The file does not contain any events.",
+  "ImportInvalidEventMessage": "Event {0} in the file is invalid.",
+  "ImportMissingFieldMessage": "Event {0} in the file has no value for the field {1}.",
+  "ImportInvalidAddressMessage": "Event {0} in the file has the invalid address {1}. Allowed are {2} to {3}.",
+  "ImportDuplicateIdMessage": "Event {0} in the file has a duplicate ID: {1}",
 
   "ValidationErrorSummary": "Some errors occurred:",
 

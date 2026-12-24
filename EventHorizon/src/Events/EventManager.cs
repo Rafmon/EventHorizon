@@ -129,36 +129,19 @@ namespace EventHorizon.src.Events
         }
 
         /// <summary>
-        /// Replaces all events with the ones from the given json.
+        /// Replaces all events with the ones from the given json, after saving a backup of the current ones.
         /// </summary>
         /// <returns>false if the content contains no valid events.</returns>
+        /// <exception cref="EventBackupException">The backup failed, nothing was replaced.</exception>
         public bool ImportEventsFromJson(string uploadedFileContent)
         {
-            if (string.IsNullOrEmpty(uploadedFileContent)) return false;
-
-            List<Event>? newEvents;
-            try
+            if (!EventImport.TryParse(uploadedFileContent, out var newEvents, out var error))
             {
-                newEvents = JsonSerializer.Deserialize<List<Event>>(uploadedFileContent);
-            }
-            catch (JsonException ex)
-            {
-                Console.WriteLine($"Error importing events: {ex.Message}");
+                Console.WriteLine($"Error importing events: {error?.MessageKey} {string.Join(", ", error?.Args ?? [])}");
                 return false;
             }
 
-            if (newEvents == null || newEvents.Count == 0 || newEvents.Any(e => e == null))
-            {
-                Console.WriteLine("No valid events found in the uploaded file.");
-                return false;
-            }
-
-            var duplicateIds = newEvents.GroupBy(e => e.ID).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
-            if (duplicateIds.Count > 0)
-            {
-                Console.WriteLine($"Error importing events: duplicate event IDs {string.Join(", ", duplicateIds)}");
-                return false;
-            }
+            var backup = EventBackup.Create(ExportEventsToJson());
 
             try
             {
@@ -176,6 +159,7 @@ namespace EventHorizon.src.Events
                 Console.WriteLine($"Error importing events: {ex.Message}");
                 return false;
             }
+            EventBackup.DeleteOldBackups(backup);
 
             lock (_lock)
             {

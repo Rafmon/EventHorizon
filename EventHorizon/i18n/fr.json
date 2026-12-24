@@ -49,6 +49,22 @@
   "ConfirmUploadButton": "Confirmer",
 
   "SaveSettingsButton": "Enregistrer les paramètres",
+  "TimelineDurationRangeMessage": "Veuillez saisir un nombre entier de {0} à {1} secondes.",
+  "SettingsRestartHint": "Ne prend effet qu'après un redémarrage de l'application.",
+  "SettingsSavedMessage": "Paramètres enregistrés.",
+  "SettingsSaveFailedMessage": "Les paramètres n'ont pas pu être enregistrés.",
+  "UploadFailedMessage": "Le fichier n'a pas pu être téléchargé.",
+  "UploadTooLargeMessage": "Le fichier est trop volumineux. La limite est de {0} Ko.",
+  "ImportReplaceWarning": "Attention : tous les événements existants ({0}) seront remplacés par ceux de {1} ({2}). Les événements existants sont d'abord sauvegardés dans data/backups.",
+  "ImportSuccessMessage": "Importation réussie : {0} événements chargés.",
+  "ImportFailedMessage": "L'importation a échoué. Les événements existants n'ont pas été modifiés.",
+  "ImportBackupFailedMessage": "Les événements existants n'ont pas pu être sauvegardés. L'importation a été annulée, rien n'a été modifié.",
+  "ImportInvalidFileMessage": "Le fichier ne contient pas de liste d'événements valide.",
+  "ImportNoEventsMessage": "Le fichier ne contient aucun événement.",
+  "ImportInvalidEventMessage": "L'événement {0} du fichier n'est pas valide.",
+  "ImportMissingFieldMessage": "L'événement {0} du fichier n'a pas de valeur pour le champ {1}.",
+  "ImportInvalidAddressMessage": "L'événement {0} du fichier a l'adresse non valide {1}. Les valeurs autorisées vont de {2} à {3}.",
+  "ImportDuplicateIdMessage": "L'événement {0} du fichier a un ID en double : {1}",
 
   "ValidationErrorSummary": "Des erreurs se sont produites :",
 
