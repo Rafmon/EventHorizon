@@ -5,35 +5,42 @@
 @using Microsoft.AspNetCore.Components.Forms
 @inject IJSRuntime js
 @inject EventManager EventManager
-@inject SettingsManager Settings
+@inject SettingsManager SettingsManager
 @inherits BaseComponent;
 @using EventHorizon.src.Ui;
 
 
 <h3>@I18n.Translate("SystemConfigurationTitle")</h3>
 
-<EditForm Model="@Settings" OnValidSubmit="@SaveSettings">
+<EditForm EditContext="@editContext" OnValidSubmit="@SaveSettings" OnInvalidSubmit="@(() => settingsStatus = null)">
     <DataAnnotationsValidator />
-    <ValidationSummary />
 
     <div class="row mb-3">
         <label for="timelineDuration" class="col-sm-3 col-form-label">@I18n.Translate("TimelineDurationLabel")</label>
-        <div class="col-sm-2">
-            <InputNumber @bind-Value="Settings.TimelineDuration" class="form-control" id="timelineDuration" />
+        <div class="col-sm-4">
+            <InputNumber @bind-Value="settingsForm.TimelineDuration" class="form-control" id="timelineDuration"
+                         ParsingErrorMessage="TimelineDurationRangeMessage" />
+            @* the validation messages are translation keys *@
+            @foreach (var message in editContext.GetValidationMessages(() => settingsForm.TimelineDuration).Distinct())
+            {
+                <div class="validation-message">@I18n.Translate(message, Settings.MinTimelineDuration, Settings.MaxTimelineDuration)</div>
+            }
         </div>
     </div>
     <br />
     <div class="row mb-3">
         <label for="simulateI2C" class="col-sm-3 col-form-label">@I18n.Translate("SimulateI2CLabel")</label>
-        <div class="col-sm-2">
-            <InputCheckbox @bind-Value="Settings.SimulateI2CDevices" class="form-check-input" id="simulateI2C" />
+        <div class="col-sm-4">
+            <InputCheckbox @bind-Value="settingsForm.SimulateI2CDevices" class="form-check-input" id="simulateI2C" />
+            <div class="form-text">@I18n.Translate("SettingsRestartHint")</div>
         </div>
     </div>
     <br />
     <div class="row mb-3">
         <label for="invertMemoryOutputs" class="col-sm-3 col-form-label">@I18n.Translate("InvertMemoryOutputsLabel")</label>
-        <div class="col-sm-2">
-            <InputCheckbox @bind-Value="Settings.InvertMemoryOutputs" class="form-check-input" id="invertMemoryOutputs" />
+        <div class="col-sm-4">
+            <InputCheckbox @bind-Value="settingsForm.InvertMemoryOutputs" class="form-check-input" id="invertMemoryOutputs" />
+            <div class="form-text">@I18n.Translate("SettingsRestartHint")</div>
         </div>
     </div>
     <br />
@@ -41,17 +48,28 @@
         <div class="col-sm-3">
             <button type="button" class="btn btn-primary" @onclick="ExportEvents">@I18n.Translate("ExportEventsButton")</button>
             <br />
-            <label for="import files" class="col-sm-6 col-form-label">@I18n.Translate("ImportEventsLabel")</label> <InputFile OnChange="StoreFileContent" />
+            <label for="importFile" class="col-sm-6 col-form-label">@I18n.Translate("ImportEventsLabel")</label>
+            @* a new key replaces the input, otherwise the browser ignores choosing the same file again *@
+            <InputFile @key="fileInputKey" OnChange="ReadImportFile" id="importFile" disabled="@isReadingFile" />
         </div>
     </div>
-    <br />
-    <div class="row mb-3" style="display:@(isFileUploaded ? "block" : "none")">
-        <div class="col-sm-3">
-            <p>@uploadStatus</p>
-        <button type="button" class="btn btn-success" @onclick="ConfirmUpload" style="display:@GetButtonDisplayStyle()">@I18n.Translate("ConfirmUploadButton")</button>
+    @if (importStatus != null)
+    {
+        <div class="alert @importStatus.CssClass" role="alert">@I18n.Translate(importStatus.MessageKey, importStatus.Args)</div>
+    }
+    @if (pendingImport != null)
+    {
+        <div class="alert alert-warning" role="alert">
+            <p>@I18n.Translate("ImportReplaceWarning", EventManager.Events.Count, pendingImport.FileName, pendingImport.EventCount)</p>
+            <button type="button" class="btn btn-success me-2" @onclick="ConfirmImport">@I18n.Translate("ConfirmUploadButton")</button>
+            <button type="button" class="btn btn-outline-primary" @onclick="CancelImport">@I18n.Translate("CancelButton")</button>
         </div>
-    </div>
+    }
     <br />
+    @if (settingsStatus != null)
+    {
+        <div class="alert @settingsStatus.CssClass" role="alert">@I18n.Translate(settingsStatus.MessageKey, settingsStatus.Args)</div>
+    }
     <div class="row mb-3">
         <div class="col-sm-2">
             <button type="submit" class="btn btn-success">@I18n.Translate("SaveSettingsButton")</button>
@@ -63,34 +81,42 @@
 
 
 @code {
-    private string? uploadedFileContent; // Temporarily store the uploaded file content
-    private bool isFileUploaded = false; // To track if file was uploaded
-    private bool isUploadConfirmed = false; // To track if the user confirmed the upload
-    private string uploadStatus = ""; // For progress feedback
+    private const long MaxFileSize = EventImport.MaxFileSizeInKb * 1024;
+
+    // translated when rendered, so it follows a language change
+    private record StatusMessage(string CssClass, string MessageKey, params object[] Args);
+    private record PendingImport(string FileName, string Content, int EventCount);
+
+    // a copy, the settings of the running app change only when saving
+    private Settings settingsForm = default!;
+    private EditContext editContext = default!;
+    private StatusMessage? settingsStatus;
+
+    private StatusMessage? importStatus;
+    private PendingImport? pendingImport; // read and checked, waiting for the confirmation
+    private bool isReadingFile = false;
+    private int fileInputKey = 0;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        settingsForm = SettingsManager.GetSettings();
+        editContext = new EditContext(settingsForm);
+        editContext.OnFieldChanged += (_, _) => settingsStatus = null;
+    }
 
     private void SaveSettings()
     {
-        Settings.SaveSettings();
-        Console.WriteLine("Settings Saved");
-    }
-
-    private void ShutdownRaspberryPi()
-    {
+        importStatus = null;
         try
         {
-            var psi = new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = "/bin/bash",
-                    Arguments = "-c \"sudo shutdown -h now\"",
-                    RedirectStandardOutput = false,
-                    UseShellExecute = true,
-                    CreateNoWindow = true
-                };
-            System.Diagnostics.Process.Start(psi);
+            SettingsManager.SaveSettings(settingsForm);
+            settingsStatus = new("alert-success", "SettingsSavedMessage");
         }
         catch (Exception ex)
         {
-            Console.WriteLine("Error shutting down Raspberry Pi: " + ex.Message);
+            Console.WriteLine("Error saving settings: " + ex);
+            settingsStatus = new("alert-danger", "SettingsSaveFailedMessage");
         }
     }
 
@@ -109,44 +135,77 @@
         }
     }
 
-    // Store the uploaded file content but do not save it yet
-    private async Task StoreFileContent(InputFileChangeEventArgs e)
+    // Reads and checks the file, the events are only replaced after the confirmation
+    private async Task ReadImportFile(InputFileChangeEventArgs e)
     {
-        var file = e.File;
-        if (file != null)
+        pendingImport = null;
+        importStatus = null;
+        settingsStatus = null;
+        if (e.FileCount == 0) return; // file selection cancelled
+
+        if (e.File.Size > MaxFileSize)
         {
-            uploadStatus = "Hochladen ...";
-            StateHasChanged();
-
-            using var reader = new System.IO.StreamReader(file.OpenReadStream());
-            uploadedFileContent = await reader.ReadToEndAsync();
-
-            // File upload complete
-            uploadStatus = "Datei erfolgreich Hochgeladen!";
-            isFileUploaded = true;
-            StateHasChanged();
+            importStatus = new("alert-danger", "UploadTooLargeMessage", EventImport.MaxFileSizeInKb);
+            fileInputKey++;
+            return;
         }
-    }
 
-    private void ConfirmUpload()
-    {
-        if (!string.IsNullOrEmpty(uploadedFileContent))
+        isReadingFile = true;
+        importStatus = new("alert-info", "UploadInProgressMessage");
+        StateHasChanged();
+        try
         {
-            if (EventManager.ImportEventsFromJson(uploadedFileContent))
+            using var reader = new System.IO.StreamReader(e.File.OpenReadStream(MaxFileSize));
+            var content = await reader.ReadToEndAsync();
+
+            if (EventImport.TryParse(content, out var events, out var error))
             {
-                isUploadConfirmed = true;
-                uploadStatus = "Events wurden erfolgreich geladen!";
+                importStatus = null;
+                pendingImport = new(e.File.Name, content, events.Count);
             }
             else
             {
-                uploadStatus = "Die Datei enthält keine gültigen Events.";
+                importStatus = new("alert-danger", error!.MessageKey, error.Args);
             }
-            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error reading the import file: " + ex);
+            importStatus = new("alert-danger", "UploadFailedMessage");
+        }
+        finally
+        {
+            isReadingFile = false;
+            fileInputKey++;
         }
     }
 
-    private string GetButtonDisplayStyle()
+    private void ConfirmImport()
     {
-        return isUploadConfirmed ? "none" : "block";
+        if (pendingImport == null) return;
+
+        var import = pendingImport;
+        pendingImport = null;
+        try
+        {
+            importStatus = EventManager.ImportEventsFromJson(import.Content)
+                ? new("alert-success", "ImportSuccessMessage", import.EventCount)
+                : new("alert-danger", "ImportFailedMessage");
+        }
+        catch (EventBackupException ex)
+        {
+            Console.WriteLine("Error importing events: " + ex.Message);
+            importStatus = new("alert-danger", "ImportBackupFailedMessage");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error importing events: " + ex);
+            importStatus = new("alert-danger", "ImportFailedMessage");
+        }
+    }
+
+    private void CancelImport()
+    {
+        pendingImport = null;
     }
 }
