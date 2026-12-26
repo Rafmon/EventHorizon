@@ -66,6 +66,13 @@
   "ImportMissingFieldMessage": "Bei Event {0} in der Datei fehlt das Feld {1}.",
   "ImportInvalidAddressMessage": "Event {0} in der Datei hat die ungültige Adresse {1}. Erlaubt sind {2} bis {3}.",
   "ImportDuplicateIdMessage": "Event {0} in der Datei hat eine doppelte ID: {1}",
+  "BackupsLabel": "Backups",
+  "BackupsEmptyMessage": "Noch keine Backups vorhanden. Sie werden vor jedem Import angelegt.",
+  "BackupDownloadButton": "Herunterladen",
+  "BackupRestoreButton": "Wiederherstellen",
+  "BackupRestoreWarning": "Achtung: Alle vorhandenen Events ({0}) werden durch das Backup vom {1} ersetzt.",
+  "BackupRestoredMessage": "Backup wiederhergestellt: {0} Events geladen.",
+  "BackupRestoreFailedMessage": "Das Backup konnte nicht wiederhergestellt werden.",
 
   "ValidationErrorSummary": "Es sind einige Fehler aufgetreten:",
 

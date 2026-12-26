@@ -65,6 +65,13 @@
   "ImportMissingFieldMessage": "L'événement {0} du fichier n'a pas de valeur pour le champ {1}.",
   "ImportInvalidAddressMessage": "L'événement {0} du fichier a l'adresse non valide {1}. Les valeurs autorisées vont de {2} à {3}.",
   "ImportDuplicateIdMessage": "L'événement {0} du fichier a un ID en double : {1}",
+  "BackupsLabel": "Sauvegardes",
+  "BackupsEmptyMessage": "Aucune sauvegarde pour le moment. Elles sont créées avant chaque importation.",
+  "BackupDownloadButton": "Télécharger",
+  "BackupRestoreButton": "Restaurer",
+  "BackupRestoreWarning": "Attention : tous les événements existants ({0}) seront remplacés par la sauvegarde du {1}.",
+  "BackupRestoredMessage": "Sauvegarde restaurée : {0} événements chargés.",
+  "BackupRestoreFailedMessage": "La sauvegarde n'a pas pu être restaurée.",
 
   "ValidationErrorSummary": "Des erreurs se sont produites :",
 

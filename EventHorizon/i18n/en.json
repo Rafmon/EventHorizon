@@ -65,6 +65,13 @@
   "ImportMissingFieldMessage": "Event {0} in the file has no value for the field {1}.",
   "ImportInvalidAddressMessage": "Event {0} in the file has the invalid address {1}. Allowed are {2} to {3}.",
   "ImportDuplicateIdMessage": "Event {0} in the file has a duplicate ID: {1}",
+  "BackupsLabel": "Backups",
+  "BackupsEmptyMessage": "There are no backups yet. They are created before every import.",
+  "BackupDownloadButton": "Download",
+  "BackupRestoreButton": "Restore",
+  "BackupRestoreWarning": "Warning: all existing events ({0}) will be replaced by the backup from {1}.",
+  "BackupRestoredMessage": "Backup restored: {0} events loaded.",
+  "BackupRestoreFailedMessage": "The backup could not be restored.",
 
   "ValidationErrorSummary": "Some errors occurred:",
 

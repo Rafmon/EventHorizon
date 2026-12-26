@@ -50,6 +50,34 @@ namespace EventHorizon.src.Events
             }
         }
 
+        /// <returns>The file names of the most recent backups, newest first.</returns>
+        public static List<string> List(int count)
+        {
+            if (!Directory.Exists(BackupDirectory)) return new List<string>();
+
+            return Directory.GetFiles(BackupDirectory, FilePrefix + "*" + FileExtension)
+                .Where(IsBackup)
+                .Select(path => Path.GetFileName(path))
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .Take(count)
+                .ToList();
+        }
+
+        /// <returns>The path of the backup, null if it does not exist.</returns>
+        public static string? Find(string fileName)
+        {
+            var path = Path.Combine(BackupDirectory, fileName);
+            return File.Exists(path) ? path : null;
+        }
+
+        /// <returns>When the backup was written, in local time.</returns>
+        public static DateTime GetTimestamp(string fileName)
+        {
+            var name = Path.GetFileNameWithoutExtension(fileName);
+            return DateTime.ParseExact(name[FilePrefix.Length..], TimestampFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal);
+        }
+
         /// <summary>
         /// Deletes the oldest backups. Other files in the directory are left alone.
         /// </summary>

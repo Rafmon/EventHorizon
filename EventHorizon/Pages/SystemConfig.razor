@@ -66,6 +66,36 @@
         </div>
     }
     <br />
+    <div class="row mb-3">
+        <label class="col-sm-3 col-form-label">@I18n.Translate("BackupsLabel")</label>
+        <div class="col-sm-9">
+            @if (backups.Count == 0)
+            {
+                <div class="form-text">@I18n.Translate("BackupsEmptyMessage")</div>
+            }
+            @foreach (var backup in backups)
+            {
+                <div class="mb-2" @key="backup">
+                    <span class="me-3">@EventBackup.GetTimestamp(backup).ToString("yyyy-MM-dd HH:mm:ss")</span>
+                    <a class="btn btn-sm btn-outline-primary me-2" href="backups/download?file=@backup" download>@I18n.Translate("BackupDownloadButton")</a>
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="() => AskRestore(backup)">@I18n.Translate("BackupRestoreButton")</button>
+                </div>
+            }
+            @if (pendingRestore != null)
+            {
+                <div class="alert alert-warning" role="alert">
+                    <p>@I18n.Translate("BackupRestoreWarning", EventManager.Events.Count, EventBackup.GetTimestamp(pendingRestore).ToString("yyyy-MM-dd HH:mm:ss"))</p>
+                    <button type="button" class="btn btn-success me-2" @onclick="ConfirmRestore">@I18n.Translate("ConfirmUploadButton")</button>
+                    <button type="button" class="btn btn-outline-primary" @onclick="() => pendingRestore = null">@I18n.Translate("CancelButton")</button>
+                </div>
+            }
+            @if (restoreStatus != null)
+            {
+                <div class="alert @restoreStatus.CssClass" role="alert">@I18n.Translate(restoreStatus.MessageKey, restoreStatus.Args)</div>
+            }
+        </div>
+    </div>
+    <br />
     @if (settingsStatus != null)
     {
         <div class="alert @settingsStatus.CssClass" role="alert">@I18n.Translate(settingsStatus.MessageKey, settingsStatus.Args)</div>
@@ -82,6 +112,7 @@
 
 @code {
     private const long MaxFileSize = EventImport.MaxFileSizeInKb * 1024;
+    private const int ShownBackups = 5;
 
     // translated when rendered, so it follows a language change
     private record StatusMessage(string CssClass, string MessageKey, params object[] Args);
@@ -97,12 +128,17 @@
     private bool isReadingFile = false;
     private int fileInputKey = 0;
 
+    private List<string> backups = new();
+    private string? pendingRestore; // waiting for the confirmation
+    private StatusMessage? restoreStatus;
+
     protected override void OnInitialized()
     {
         base.OnInitialized();
         settingsForm = SettingsManager.GetSettings();
         editContext = new EditContext(settingsForm);
         editContext.OnFieldChanged += (_, _) => settingsStatus = null;
+        backups = EventBackup.List(ShownBackups);
     }
 
     private void SaveSettings()
@@ -202,6 +238,33 @@
             Console.WriteLine("Error importing events: " + ex);
             importStatus = new("alert-danger", "ImportFailedMessage");
         }
+        backups = EventBackup.List(ShownBackups);
+    }
+
+    private void AskRestore(string backup)
+    {
+        restoreStatus = null;
+        pendingRestore = backup;
+    }
+
+    private void ConfirmRestore()
+    {
+        if (pendingRestore == null) return;
+
+        var backup = pendingRestore;
+        pendingRestore = null;
+        try
+        {
+            restoreStatus = EventManager.RestoreBackup(backup)
+                ? new("alert-success", "BackupRestoredMessage", EventManager.Events.Count)
+                : new("alert-danger", "BackupRestoreFailedMessage");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error restoring a backup: " + ex);
+            restoreStatus = new("alert-danger", "BackupRestoreFailedMessage");
+        }
+        backups = EventBackup.List(ShownBackups);
     }
 
     private void CancelImport()

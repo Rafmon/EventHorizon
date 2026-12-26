@@ -64,6 +64,13 @@ app.UseRouting();
 
 // lets browsers revalidate the files, so an update never runs with an outdated blazor.server.js
 app.MapStaticAssets();
+app.MapGet("/backups/download", (string file) =>
+{
+    var path = EventBackup.Find(file);
+    return path == null
+        ? Results.NotFound()
+        : Results.File(File.ReadAllBytes(path), "application/json", Path.GetFileName(path));
+});
 app.MapBlazorHub();
 app.MapFallbackToPage("/_Host");
 app.Run();

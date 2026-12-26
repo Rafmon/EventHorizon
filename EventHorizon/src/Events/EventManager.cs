@@ -171,6 +171,42 @@ namespace EventHorizon.src.Events
             return true;
         }
 
+        /// <summary>
+        /// Replaces all events with the ones from a backup, after saving a backup of the current ones.
+        /// </summary>
+        /// <returns>false if the backup does not exist or contains no valid events.</returns>
+        /// <exception cref="EventBackupException">The current events could not be saved, nothing was replaced.</exception>
+        public bool RestoreBackup(string fileName)
+        {
+            var path = EventBackup.Find(fileName);
+            if (path == null) return false;
+
+            if (!EventImport.TryParse(File.ReadAllText(path), out var restoredEvents, out var error))
+            {
+                Console.WriteLine($"Error restoring {fileName}: {error?.MessageKey} {string.Join(", ", error?.Args ?? [])}");
+                return false;
+            }
+
+            var backup = EventBackup.Create(ExportEventsToJson());
+
+            using (var scope = _scopeFactory.CreateScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                dbContext.Events.ExecuteDelete();
+                dbContext.Events.AddRange(restoredEvents);
+                dbContext.SaveChanges();
+            }
+            EventBackup.DeleteOldBackups(backup);
+
+            lock (_lock)
+            {
+                _events.Clear();
+                _events.AddRange(restoredEvents);
+            }
+            Console.WriteLine($"Restored {restoredEvents.Count} events from {fileName}.");
+            return true;
+        }
+
         private void CreateSomeEvents()
         {
             Event e112 = new Event();
